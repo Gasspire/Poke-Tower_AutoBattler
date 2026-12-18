@@ -4,8 +4,8 @@ version = "0.1.0"
 description = "Turn-based Pokémon-inspired tower autobattler, developed as a university project for the Software Quality and Project Development course."
 readme = "README.md"
 authors = [
-    { name = "Andrea" },
-    { name = "Davide" },
+    { name = "andreafazzina" },
+    { name = "Gasspire" },
 ]
 requires-python = ">=3.13"
 dependencies = []
