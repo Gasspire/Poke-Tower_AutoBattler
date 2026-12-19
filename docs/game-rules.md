@@ -94,7 +94,7 @@ The player sees the enemy team, including which Pokémon sits in which slot, and
 
 ### 3.5 Damage
 
-```
+```text
 damage = power × (Atk / Def) × STAB × effectiveness × k
 ```
 
