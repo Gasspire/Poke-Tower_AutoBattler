@@ -7,8 +7,6 @@ Each Pokémon keeps the **proportions** of its real stats, scaled to a **fixed t
 A Pokémon stronger than its tier is nerfed, a weaker one is buffed, and its profile stays the same:
 Raticate stays fast and frail, Golem slow and bulky.
 
-## Stats
-
 HP, Attack, Defense, Sp. Atk, Sp. Def, Speed. Base values come from PokéAPI.
 
 - **Attack / Defense** are used by physical moves, **Sp. Atk / Sp. Def** by special moves.
@@ -28,7 +26,7 @@ HP, Attack, Defense, Sp. Atk, Sp. Def, Speed. Base values come from PokéAPI.
 
 ## Normalization
 
-```
+```text
 stat = round(base_stat / base_total × tier_total × (1 + stat_modifier))
 ```
 
