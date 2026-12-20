@@ -37,7 +37,7 @@ stat = round(base_stat / base_total × tier_total × (1 + stat_modifier))
 ## ★★ forms
 
 A ★★ form keeps the same proportions and is scaled to the total of the **next tier**:
-a T3 ★★ uses the T4 total, a T4 ★★ the T5 total.
+a T2 ★★ uses the T3 total, a T3 ★★ the T4 total, a T4 ★★ the T5 total.
 
 ## Bosses
 

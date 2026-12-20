@@ -72,7 +72,7 @@ About 190 coins per run. A defeat gives fewer coins for that floor **(tune)**.
 
 The store computes evolved-form prices itself, so no price is written by hand:
 
-```test
+```text
 price(evolved form) = 2 × price(base form) × copies needed
 ```
 

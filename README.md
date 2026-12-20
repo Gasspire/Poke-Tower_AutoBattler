@@ -1,1 +1,1 @@
-# Pok-Tower_AutoBattler
+# PokéTower AutoBattler

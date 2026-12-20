@@ -2,7 +2,7 @@
 
 > Source of truth for gameplay. Code, tests and the coding agent follow this file.
 > Numbers marked **(tune)** are placeholders: they live in `data/*.json` and are balanced in sprint S4.
-> Last update: 2026-12-01.
+> Last update: 2026-12-20.
 > Details: [roster](game-design/roster.md) · [bosses](game-design/bosses.md) · [economy](game-design/economy.md) · [type chart](game-design/type-chart.md) · [stats](game-design/stats.md) · [moves](game-design/moves.md)
 
 ## 1. Overview
@@ -116,6 +116,7 @@ damage = power × (Atk / Def) × STAB × effectiveness × k
 
 - A battle lasts at most `max_ticks` ticks **(tune, default 600)**.
 - If both bars are still above 0 when time runs out, the side with the **higher remaining HP percentage** wins.
+- The battle is a draw only if both percentages are identical.
 
 ## 4. Run
 
@@ -123,6 +124,8 @@ damage = power × (Atk / Def) × STAB × effectiveness × k
 
 - 50 floors; a boss every 10 floors (10, 20, 30, 40, 50).
 - The player starts with **3 lives** (maximum 3).
+- At the start of a run the player picks a starter: Bulbasaur, Charmander or Squirtle.
+- Starting coins: 2 **(tune)**.
 - **Defeat:** −1 life and fewer coins for that floor **(tune)**. At 0 lives the run is over.
 
 ### 4.2 Team and bench
@@ -140,7 +143,7 @@ damage = power × (Atk / Def) × STAB × effectiveness × k
 ### 4.4 Merge and evolution
 
 - **2 identical copies** → evolve into the next stage.
-- **3 identical copies** of a final form (or a Pokémon with no evolution) → a **★★ shiny** version with the stat total of the next tier (T3 ★★ = T4, T4 ★★ = T5).
+- **3 identical copies** of a final form (or a Pokémon with no evolution) → a **★★ shiny** version with the stat total of the next tier (T2 ★★ = T3, T3 ★★ = T4, T4 ★★ = T5).
 - Shiny is shown with a color filter or an icon, not with official sprites.
 - Copies that are ready to evolve but blocked by the phase tier cap wait on the bench and evolve automatically once the boss that unlocks their tier is beaten.
 
