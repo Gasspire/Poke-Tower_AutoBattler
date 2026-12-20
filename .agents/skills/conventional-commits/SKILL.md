@@ -15,6 +15,9 @@ Commits are made only by the human developers (Andrea or Davide). Never run `git
    - `refactor`: code reorganized without changing behaviour
    - `test`: tests added
    - `chore`: small maintenance
+   - `build`: dependencies or build configuration (e.g. `pyproject.toml`, `uv.lock`)
+   - `ci`: CI pipeline (`.github/workflows/`)
+   - `perf`: performance improvement without changing behaviour
 3. Write `type(scope): short description` in English, imperative mood, max 72 characters, no final period. The scope is optional.
 4. If the staged diff mixes unrelated changes, suggest splitting it into separate commits.
 5. Reply with the message only, ready to copy into `git commit -m "..."`.
