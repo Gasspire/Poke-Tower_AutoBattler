@@ -14,7 +14,7 @@ All 151 may be added after the exam; that needs new data files only.
 - 2-stage lines: the base is exactly one tier below the final form.
 - 3-stage lines: T1 → T2 → T3 or T4, depending on the final form's strength.
 - Single-stage Pokémon: the tier whose stat total is closest to their own ([stats.md](stats.md)).
-- No official sprites or assets in the repository; species names are in English.
+- Species names are in English.
 
 ## Tiers at a glance
 

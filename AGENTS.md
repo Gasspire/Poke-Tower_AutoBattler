@@ -62,7 +62,6 @@ A task is done when:
 
 - Push directly to `main`, or use `git push --force` on shared branches.
 - Commit secrets, `.env` files, `.venv/` or tool caches.
-- Add official Pokémon sprites or copyrighted assets to the repository.
 - Disable or skip failing tests, lint or type checks to make CI pass.
 - Change game rules in code without updating `docs/game-rules.md` first.
 - Run git commit or git push: commits are made only by andreafazzina or Gasspire.
