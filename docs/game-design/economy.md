@@ -72,7 +72,7 @@ About 190 coins per run. A defeat gives fewer coins for that floor **(tune)**.
 
 The store computes evolved-form prices itself, so no price is written by hand:
 
-```test
+```text
 price(evolved form) = 2 × price(base form) × copies needed
 ```
 
@@ -92,7 +92,6 @@ Selling refunds part of the price **(tune)**.
 - **2 identical copies** → the next stage of the line.
 - **3 identical copies** of a final form or of a single-stage Pokémon → a **★★ shiny** version with the stat total of the next tier
   (T2 ★★ = T3, T3 ★★ = T4, T4 ★★ = T5).
-- Shiny is shown with a color filter or an icon, never with official sprites.
 
 ## Open questions
 

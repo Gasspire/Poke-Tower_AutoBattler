@@ -29,8 +29,17 @@ CI runs the same checks on every pull request; run them locally before pushing.
 
 - `main` is protected: never push to it directly.
 - One branch per change, named `<type>/<short-description>` (e.g. `feat/type-chart`, `docs/agents-md`).
-- Commits follow Conventional Commits: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `build:`, `ci:`, `chore:`.
+- Commits follow Conventional Commits: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `build:`, `ci:`, `perf:`, `chore:`.
 - Open a pull request to `main`; it needs green CI and 1 approving review before merge.
+
+## Workflow (RPAC)
+
+Every task follows Refine, Plan, Act, Consolidate:
+
+1. Refine: clarify the task with the developer until it has testable acceptance criteria.
+2. Plan: propose the files to change, the tests to write and the risks; wait for approval before writing code.
+3. Act: implement the approved plan step by step with the `tdd` skill. The developer reviews, commits and opens the pull request.
+4. Consolidate: after review, propose updates to `AGENTS.md` or a skill for anything learned; a recurring mistake becomes a rule.
 
 ## Code quality
 
@@ -40,11 +49,19 @@ CI runs the same checks on every pull request; run them locally before pushing.
 - Game logic follows `docs/game-rules.md`; never invent numbers or rules. If something is missing or unclear, ask instead of guessing.
 - Keep functions small and focused (SOLID); prefer pure functions for game logic.
 
+## Definition of Done
+
+A task is done when:
+
+- all tests pass (`uv run pytest`) and coverage is at least 90%;
+- `uv run ruff check .` and `uv run ruff format --check .` pass;
+- `uv run mypy src` passes;
+- `docs/game-rules.md` is updated if a game rule changed.
+
 ## Never do
 
 - Push directly to `main`, or use `git push --force` on shared branches.
 - Commit secrets, `.env` files, `.venv/` or tool caches.
-- Add official Pokémon sprites or copyrighted assets to the repository.
 - Disable or skip failing tests, lint or type checks to make CI pass.
 - Change game rules in code without updating `docs/game-rules.md` first.
 - Run git commit or git push: commits are made only by andreafazzina or Gasspire.

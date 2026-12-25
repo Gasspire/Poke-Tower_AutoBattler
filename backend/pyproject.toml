@@ -1,7 +1,7 @@
 [project]
 name = "poketower"
 version = "0.1.0"
-description = "Turn-based Pokémon-inspired tower autobattler, developed as a university project for the Software Quality and Project Development course."
+description = "Pokémon-inspired tower auto-battler, developed as a university project for the Software Quality and Project Development course."
 readme = "README.md"
 authors = [
     { name = "andreafazzina" },
@@ -35,7 +35,7 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=poketower --cov-report=term-missing"
+addopts = "--cov=poketower --cov-report=term-missing --cov-fail-under=90"
 
 [tool.mypy]
 strict = true

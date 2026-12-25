@@ -11,6 +11,10 @@ htmlcov/
 .ruff_cache/
 
 # Editor/OS
-.vscode/
+.vscode/*
+!.vscode/launch.json
 .idea/
 .DS_Store
+
+# Claude Code (local only)
+.claude/
