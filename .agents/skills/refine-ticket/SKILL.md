@@ -14,14 +14,17 @@ Do not write code or an implementation plan.
 2. Read `AGENTS.md`, `docs/game-rules.md` and the related files in
    `docs/game-design/`, then the code the task touches.
 3. Compare the task with the docs and code. List contradictions and gaps.
-4. Ask the user about anything unclear, one question at a time.
+4. Look up facts in the docs and code; ask the user only for decisions.
+   One question at a time, each with your recommended answer and why.
    Never invent a game rule or a number.
 5. Write `.agents/plans/<task>/REQUIREMENTS.md` in English:
    - **Goal**: 2-3 lines, what and why
    - **In scope** / **Out of scope**
    - **Acceptance criteria**: numbered, each verifiable by a test
-   - **Open questions**: at most 3
-6. Show it to the user and **stop**. Planning starts only after approval.
+   - **Open questions**: only non-blocking ones, each with a proposed answer
+6. The file must stand alone: a new session will read it without this chat.
+7. Show it to the user and **stop**. After approval, suggest `/clear` and
+   then `/create-implementation-plan <task>`.
 
 ## Acceptance criteria
 
