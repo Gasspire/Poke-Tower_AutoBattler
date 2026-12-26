@@ -39,7 +39,10 @@ Every task follows Refine, Plan, Act, Consolidate:
 1. Refine: clarify the task with the developer until it has testable acceptance criteria.
 2. Plan: propose the files to change, the tests to write and the risks; wait for approval before writing code.
 3. Act: implement the approved plan step by step with the `tdd` skill. The developer reviews, commits and opens the pull request.
-4. Consolidate: after review, propose updates to `AGENTS.md` or a skill for anything learned; a recurring mistake becomes a rule.
+4. Consolidate: before the pull request, run `self-review` and `handover`; the handover is the pull request description.
+
+Each phase writes a file in `.agents/plans/<task>/`; start the next phase in a clean session. Small, clear tasks can skip phases.
+After review, a recurring mistake becomes a rule in `AGENTS.md` or in a skill.
 
 ## Code quality
 
