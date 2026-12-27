@@ -4,7 +4,7 @@
 > Related: [roster.md](roster.md) · [bosses.md](bosses.md) · [economy.md](economy.md) · [stats.md](stats.md) · [moves.md](moves.md)
 
 PokéTower uses the **15 Generation I types** with the **modern** effectiveness chart.
-The engine reads the same values from `data/type_chart.json`.
+The engine reads the same values from `backend/src/poketower/data/type_chart.json`.
 
 ## Rules
 
