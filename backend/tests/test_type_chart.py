@@ -1,3 +1,5 @@
+import pytest
+
 from poketower.domain.pokemon_type import PokemonType
 from poketower.domain.type_chart import TypeChart
 
@@ -34,3 +36,20 @@ def test_changing_the_source_data_does_not_change_the_chart() -> None:
 
     # Assert
     assert chart.effectiveness(PokemonType.WATER, (PokemonType.FIRE,)) == 1
+
+
+@pytest.mark.parametrize(("flying_multiplier", "expected"), [(2, 4), (0, 0)])
+def test_effectiveness_against_a_dual_type_multiplies_the_matchups(
+    flying_multiplier: float, expected: float
+) -> None:
+    # Arrange
+    matchups = neutral_matchups()
+    matchups["Electric"]["Water"] = 2
+    matchups["Electric"]["Flying"] = flying_multiplier
+    chart = TypeChart(matchups)
+
+    # Act
+    result = chart.effectiveness(PokemonType.ELECTRIC, (PokemonType.WATER, PokemonType.FLYING))
+
+    # Assert
+    assert result == expected

@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from math import prod
 
 from poketower.domain.pokemon_type import PokemonType
 
@@ -12,5 +13,6 @@ class TypeChart:
     def effectiveness(
         self, attack_type: PokemonType, defender_types: Sequence[PokemonType]
     ) -> float:
-        """Return the multiplier of an attack against a defender's types."""
-        return self._matchups[attack_type][defender_types[0]]
+        """Return the product of the attack's multipliers against each of the defender's types."""
+        row = self._matchups[attack_type]
+        return prod(row[defender_type] for defender_type in defender_types)
