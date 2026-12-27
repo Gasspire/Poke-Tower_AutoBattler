@@ -73,3 +73,43 @@ def test_effectiveness_rejects_an_invalid_defender(
     # Act / Assert
     with pytest.raises(ValueError, match="defender"):
         chart.effectiveness(PokemonType.WATER, defender_types)
+
+
+def test_chart_rejects_a_missing_attacking_type() -> None:
+    # Arrange
+    matchups = neutral_matchups()
+    del matchups["Water"]
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="Missing attacking type: Water"):
+        TypeChart(matchups)
+
+
+def test_chart_rejects_a_missing_defending_type() -> None:
+    # Arrange
+    matchups = neutral_matchups()
+    del matchups["Water"]["Fire"]
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="Missing matchup: Water -> Fire"):
+        TypeChart(matchups)
+
+
+def test_chart_rejects_an_unknown_attacking_type() -> None:
+    # Arrange
+    matchups = neutral_matchups()
+    matchups["Steel"] = dict(matchups["Water"])
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="Unknown attacking type: Steel"):
+        TypeChart(matchups)
+
+
+def test_chart_rejects_an_unknown_defending_type() -> None:
+    # Arrange
+    matchups = neutral_matchups()
+    matchups["Water"]["Steel"] = 1
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="Unknown matchup: Water -> Steel"):
+        TypeChart(matchups)
