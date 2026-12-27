@@ -53,3 +53,23 @@ def test_effectiveness_against_a_dual_type_multiplies_the_matchups(
 
     # Assert
     assert result == expected
+
+
+@pytest.mark.parametrize(
+    "defender_types",
+    [
+        (),
+        (PokemonType.WATER, PokemonType.FLYING, PokemonType.ROCK),
+        (PokemonType.ROCK, PokemonType.ROCK),
+    ],
+    ids=["no types", "three types", "same type twice"],
+)
+def test_effectiveness_rejects_an_invalid_defender(
+    defender_types: tuple[PokemonType, ...],
+) -> None:
+    # Arrange
+    chart = TypeChart(neutral_matchups())
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="defender"):
+        chart.effectiveness(PokemonType.WATER, defender_types)
