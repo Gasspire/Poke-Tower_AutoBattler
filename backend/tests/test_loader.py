@@ -1,4 +1,5 @@
 from collections import Counter
+from itertools import combinations
 from pathlib import Path
 
 import pytest
@@ -54,3 +55,76 @@ def test_loader_does_not_depend_on_the_working_directory(
 
     # Assert
     assert chart.effectiveness(PokemonType.WATER, (PokemonType.FIRE,)) == 2
+
+
+@pytest.mark.parametrize(
+    ("attack", "defender", "expected"),
+    [
+        # Single type
+        ("Water", "Fire", 2),
+        ("Fire", "Water", 0.5),
+        ("Normal", "Ghost", 0),
+        ("Normal", "Fire", 1),
+        # Dual type
+        ("Electric", "Water/Flying", 4),
+        ("Grass", "Water/Flying", 1),
+        ("Grass", "Grass/Poison", 0.25),
+        ("Electric", "Rock/Ground", 0),
+        ("Ground", "Fire/Flying", 0),
+        # Modern chart, not Gen I
+        ("Ghost", "Psychic", 2),
+        ("Bug", "Poison", 0.5),
+        ("Poison", "Bug", 1),
+        ("Ice", "Fire", 0.5),
+    ],
+)
+def test_real_chart_gives_the_documented_effectiveness(
+    attack: str, defender: str, expected: float
+) -> None:
+    # Arrange
+    chart = load_type_chart()
+    defender_types = [PokemonType(name) for name in defender.split("/")]
+
+    # Act
+    result = chart.effectiveness(PokemonType(attack), defender_types)
+
+    # Assert
+    assert result == expected
+
+
+def test_order_of_the_defender_types_does_not_matter() -> None:
+    # Arrange
+    chart = load_type_chart()
+    cases = [
+        (attacker, first, second)
+        for attacker in PokemonType
+        for first, second in combinations(PokemonType, 2)
+    ]
+
+    # Act
+    different = [
+        (attacker, first, second)
+        for attacker, first, second in cases
+        if chart.effectiveness(attacker, (first, second))
+        != chart.effectiveness(attacker, (second, first))
+    ]
+
+    # Assert
+    assert len(cases) == 15 * 105
+    assert different == []
+
+
+def test_every_result_is_a_possible_effectiveness_value() -> None:
+    # Arrange
+    chart = load_type_chart()
+    defenders = [*combinations(PokemonType, 1), *combinations(PokemonType, 2)]
+
+    # Act
+    results = {
+        chart.effectiveness(attacker, defender)
+        for attacker in PokemonType
+        for defender in defenders
+    }
+
+    # Assert
+    assert results == {0, 0.25, 0.5, 1, 2, 4}
