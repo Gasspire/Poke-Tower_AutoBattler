@@ -113,3 +113,14 @@ def test_chart_rejects_an_unknown_defending_type() -> None:
     # Act / Assert
     with pytest.raises(ValueError, match="Unknown matchup: Water -> Steel"):
         TypeChart(matchups)
+
+
+@pytest.mark.parametrize("multiplier", [4, 0.25, -1, 3])
+def test_chart_rejects_an_invalid_multiplier(multiplier: float) -> None:
+    # Arrange
+    matchups = neutral_matchups()
+    matchups["Water"]["Fire"] = multiplier
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="Water -> Fire"):
+        TypeChart(matchups)
