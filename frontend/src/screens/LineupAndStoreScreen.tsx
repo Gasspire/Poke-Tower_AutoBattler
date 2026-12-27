@@ -74,7 +74,7 @@ export function LineupAndStoreScreen({
         </ul>
       </section>
 
-      <button type="button" onClick={onFight}>
+      <button type="button" onClick={onFight} disabled={run.screen !== 'LINEUP'}>
         FIGHT
       </button>
     </main>

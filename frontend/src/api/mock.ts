@@ -23,13 +23,13 @@ export const MOCK_RUN_STATE: RunState = {
   bench: [
     {
       stack_id: 'stk_01',
-      species_id: 'pikachu',
+      species_id: 'ivysaur',
       is_shiny: false,
       uids: ['u_03', 'u_04'],
       pending_evolution: true,
     },
   ],
-  modifiers: ['status_fire_burn', 'reroll_discount'],
+  modifiers: ['status_fire_burn'],
   shop_offers: [
     { index: 0, species_id: 'squirtle', cost: 1, is_shiny: false, sold: false },
     { index: 1, species_id: 'geodude', cost: 1, is_shiny: false, sold: false },
@@ -38,7 +38,7 @@ export const MOCK_RUN_STATE: RunState = {
   shop_locked: false,
   boss_plan: {
     '10': 'onix',
-    '20': 'gyarados',
+    '20': 'arcanine',
     '30': 'snorlax',
     '40': 'zapdos',
     '50': 'mewtwo',
