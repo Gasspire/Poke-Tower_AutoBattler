@@ -2,7 +2,7 @@
 
 > Source of truth for gameplay. Code, tests and the coding agent follow this file.
 > Numbers marked **(tune)** are placeholders: they live in `data/*.json` and are balanced in sprint S4.
-> Last update: 2026-12-24.
+> Last update: 2026-12-28.
 > Details: [roster](game-design/roster.md) · [bosses](game-design/bosses.md) · [economy](game-design/economy.md) · [type chart](game-design/type-chart.md) · [stats](game-design/stats.md) · [moves](game-design/moves.md)
 
 ## 1. Overview
@@ -136,6 +136,7 @@ damage = power × (Atk / Def) × STAB × effectiveness × k
 ### 4.3 Store and economy
 
 - 3 store slots, at most one copy per species, free refresh on every floor.
+- The player can lock the store for free to keep the current offers for the next floor.
 - Reroll costs 2 coins **(tune)**. Units can be sold for a partial refund **(tune)**.
 - Coins per floor, tier odds per phase and prices live in `data/economy.json` and `data/tier_odds.json` **(tune)**.
 - No phase can produce a Pokémon above its maximum tier, from the store or from merges.
