@@ -53,6 +53,6 @@ export const MOCK_RUN_STATE: RunState = {
     battles_won: 11,
     battles_lost: 0,
     rerolls_used: 4,
-    merges_done: 2,
+    merges_done: 3,
   },
 }
