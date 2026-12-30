@@ -5,6 +5,7 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from poketower.domain.battle import EnemyType
 from poketower.domain.modifier import STATUS_TYPES, ModifierId
 from poketower.domain.pokemon_type import PokemonType
 
@@ -65,4 +66,35 @@ class BossReward(_Contract):
             case RewardKind.MODIFIER:
                 if modifier_id in (None, ModifierId.TYPE_STATUS):
                     raise ValueError("a MODIFIER reward needs a generic modifier")
+        return self
+
+
+class EnemySlot(_Contract):
+    """One Pokémon of the enemy team."""
+
+    species_id: str
+    is_shiny: bool
+
+
+class NextEnemy(_Contract):
+    """The enemy team of the current floor, with null for the empty slots."""
+
+    type: EnemyType
+    slots: Annotated[list[EnemySlot | None], Field(min_length=6, max_length=6)]
+
+    @model_validator(mode="after")
+    def _check_team_is_not_empty(self) -> Self:
+        if not any(self.slots):
+            raise ValueError("an enemy team needs at least one Pokémon")
+        return self
+
+    @model_validator(mode="after")
+    def _check_boss_fills_every_slot(self) -> Self:
+        if self.type is not EnemyType.BOSS:
+            return self
+        species = {slot.species_id if slot else None for slot in self.slots}
+        if None in species:
+            raise ValueError("a boss occupies all 6 slots")
+        if len(species) > 1:
+            raise ValueError("a boss has the same species in every slot")
         return self

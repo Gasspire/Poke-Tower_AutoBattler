@@ -1,7 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from poketower.api.schemas import BossReward, Modifier, RewardKind
+from poketower.api.schemas import BossReward, EnemySlot, Modifier, NextEnemy, RewardKind
+from poketower.domain.battle import EnemyType
 from poketower.domain.modifier import STATUS_TYPES, ModifierId
 from poketower.domain.pokemon_type import PokemonType
 
@@ -140,3 +141,88 @@ def test_boss_reward_rejects_an_index_out_of_range(index: int) -> None:
     # Assert
     [detail] = error.value.errors()
     assert detail["loc"] == ("index",)
+
+
+def enemy_slots(*species_ids: str | None) -> list[EnemySlot | None]:
+    """Build enemy slots from species ids, with None for the empty ones."""
+    return [
+        None if species_id is None else EnemySlot(species_id=species_id, is_shiny=False)
+        for species_id in species_ids
+    ]
+
+
+def test_trainer_team_accepts_empty_slots_and_mixed_species() -> None:
+    # Arrange
+    slots = enemy_slots("rattata", None, "pidgey", None, None, "zubat")
+
+    # Act
+    enemy = NextEnemy(type=EnemyType.TRAINER, slots=slots)
+
+    # Assert
+    assert enemy.slots == slots
+
+
+def test_boss_team_accepts_the_same_species_in_all_slots() -> None:
+    # Arrange
+    slots = enemy_slots(*["onix"] * 6)
+
+    # Act
+    enemy = NextEnemy(type=EnemyType.BOSS, slots=slots)
+
+    # Assert
+    assert enemy.slots == slots
+
+
+@pytest.mark.parametrize("enemy_type", list(EnemyType))
+@pytest.mark.parametrize(("size", "error_type"), [(5, "too_short"), (7, "too_long")])
+def test_enemy_team_rejects_a_size_other_than_six(
+    enemy_type: EnemyType, size: int, error_type: str
+) -> None:
+    # Arrange
+    slots = enemy_slots(*["onix"] * size)
+
+    # Act
+    with pytest.raises(ValidationError) as error:
+        NextEnemy(type=enemy_type, slots=slots)
+
+    # Assert
+    [detail] = error.value.errors()
+    assert detail["loc"] == ("slots",)
+    assert detail["type"] == error_type
+
+
+@pytest.mark.parametrize(
+    ("last_species", "message"),
+    [
+        (None, "a boss occupies all 6 slots"),
+        ("golduck", "a boss has the same species in every slot"),
+    ],
+)
+def test_boss_team_rejects_one_wrong_slot(last_species: str | None, message: str) -> None:
+    # Arrange
+    slots = enemy_slots(*["onix"] * 5, last_species)
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match=message):
+        NextEnemy(type=EnemyType.BOSS, slots=slots)
+
+
+@pytest.mark.parametrize("enemy_type", list(EnemyType))
+def test_enemy_team_rejects_six_empty_slots(enemy_type: EnemyType) -> None:
+    # Arrange
+    slots = enemy_slots(*[None] * 6)
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="an enemy team needs at least one Pokémon"):
+        NextEnemy(type=enemy_type, slots=slots)
+
+
+def test_trainer_team_accepts_a_single_pokemon() -> None:
+    # Arrange
+    slots = enemy_slots(None, None, "rattata", None, None, None)
+
+    # Act
+    enemy = NextEnemy(type=EnemyType.TRAINER, slots=slots)
+
+    # Assert
+    assert enemy.slots == slots
