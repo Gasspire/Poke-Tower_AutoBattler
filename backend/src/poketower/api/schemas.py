@@ -214,3 +214,12 @@ class RunState(_Contract):
         if any(offer.index >= max_offers for offer in self.shop_offers):
             raise ValueError(f"store offer indexes must be below {max_offers}")
         return self
+
+    @model_validator(mode="after")
+    def _check_screen(self) -> Self:
+        if (self.lives == 0) != (self.screen is RunScreen.GAME_OVER):
+            raise ValueError("lives must be 0 on GAME_OVER and only there")
+        is_run_over = self.screen in (RunScreen.VICTORY, RunScreen.GAME_OVER)
+        if self.next_enemy is None and not is_run_over:
+            raise ValueError(f"next_enemy is required on {self.screen}")
+        return self

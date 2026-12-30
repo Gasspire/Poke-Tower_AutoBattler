@@ -674,3 +674,45 @@ def test_run_state_accepts_the_fourth_store_slot_with_the_extra_offer_modifier()
 
     # Assert
     assert [offer.index for offer in run.shop_offers] == [0, 1, 3]
+
+
+@pytest.mark.parametrize(("screen", "lives"), [("VICTORY", 1), ("GAME_OVER", 0)])
+def test_run_state_accepts_no_next_enemy_when_the_run_is_over(screen: str, lives: int) -> None:
+    # Arrange
+    payload = floor_1_payload(screen=screen, lives=lives, next_enemy=None)
+
+    # Act
+    run = RunState.model_validate(payload)
+
+    # Assert
+    assert run.next_enemy is None
+
+
+@pytest.mark.parametrize("screen", ["LINEUP", "BOSS_BENCH_OVERFLOW", "BOSS_REWARD"])
+def test_run_state_rejects_no_next_enemy_during_the_run(screen: str) -> None:
+    # Arrange
+    payload = floor_1_payload(screen=screen, next_enemy=None)
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match=f"next_enemy is required on {screen}"):
+        RunState.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    ("screen", "lives"),
+    [
+        ("LINEUP", 0),
+        ("BOSS_BENCH_OVERFLOW", 0),
+        ("BOSS_REWARD", 0),
+        ("VICTORY", 0),
+        ("GAME_OVER", 1),
+        ("GAME_OVER", 3),
+    ],
+)
+def test_run_state_rejects_lives_that_do_not_match_the_screen(screen: str, lives: int) -> None:
+    # Arrange
+    payload = floor_1_payload(screen=screen, lives=lives)
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="lives must be 0 on GAME_OVER and only there"):
+        RunState.model_validate(payload)
