@@ -83,10 +83,12 @@ After beating a boss:
 2. The game also proposes **3 cards** and the player picks **1**:
    - **+1 life** — not selectable when the player already has 3 lives;
    - **a status effect for a random type**, e.g. "Fire Pokémon now have an X% chance to burn";
-   - **a random generic modifier**, e.g. +1 bench slot, cheaper rerolls.
+   - **a random generic modifier**, e.g. more bench slots, cheaper rerolls. For the +10% damage card,
+     the player chooses the type when picking it.
 
 A card that was chosen never comes back during the run, except +1 life. A card that was shown but not
-chosen can appear again.
+chosen can appear again. The +10% damage card counts as one card: once chosen, it never comes back
+for any type. Status effects count per type.
 
 Modifiers last for the rest of the run. Full list in [../game-rules.md](../game-rules.md) §5.3.
 

@@ -177,15 +177,17 @@ After beating a boss:
 - The game also proposes **3 cards** and the player picks **1**:
   1. **+1 life.** Not selectable when the player already has 3 lives.
   2. **A status effect** for a random type (§5.3).
-  3. **A random generic modifier** (§5.3), e.g. +1 bench slot, cheaper rerolls.
-- A card that was chosen never comes back during the run, except +1 life. A card that was shown but not chosen can appear again.
+  3. **A random generic modifier** (§5.3), e.g. more bench slots, cheaper rerolls. For the +10% damage card, the player chooses the type when picking it.
+- A card that was chosen never comes back during the run, except +1 life. A card that was shown but not chosen can appear again. The +10% damage card counts as one card: once chosen, it never comes back for any type. Status effects count per type.
 
 ### 5.3 Permanent modifiers (initial list)
 
-- +1 coin per floor
-- Reroll costs 1 coin
-- +1 bench slot
-- +10% damage for one type
+The list is provisional: cards may be added or changed.
+
+- Extra coins per floor, amount to be decided **(tune)**
+- Reroll costs 1 coin less
+- More bench slots, number to be decided **(tune)**
+- +10% damage for one type, chosen by the player
 - +1 free reroll per floor
 - +1 store offer
 - Status effect for one type (chances and durations **(tune)**):
@@ -202,7 +204,7 @@ After beating a boss:
 ## 6. Open questions
 
 - [ ] After the MVP: switch empty-slot attacks to the nearest occupied enemy slot? (§3.2)
-- [ ] Final list of permanent modifiers (§5.3)
+- [ ] Final list of permanent modifiers, with the amounts of extra coins and bench slots (§5.3)
 - [ ] Mew probability on floor 50
 - [ ] Sell price
 - [ ] Extra coins for each step of the victory streak (§4.1)
