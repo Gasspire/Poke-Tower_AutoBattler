@@ -69,6 +69,8 @@ No boss ever exceeds the maximum tier of the phase in which it is obtained.
 
 The player sees the enemy team, including which Pokémon sits in which slot, and can rearrange their own lineup before starting.
 
+The battle can start only if the lineup has at least one Pokémon.
+
 ### 3.2 Structure
 
 - Slot *n* fights enemy slot *n* (1 vs 1, 2 vs 2 … 6 vs 6).
@@ -142,6 +144,7 @@ damage = power × (Atk / Def) × STAB × effectiveness × k
 - 3 store slots, at most one copy per species, free refresh on every new floor. Repeating a floor after a defeat or draw gives no free refresh.
 - The player can lock the store for free to keep the current offers for the next floor.
 - Reroll costs 2 coins **(tune)**. Units can be sold for a partial refund **(tune)**.
+- The player cannot sell their last Pokémon, counting lineup and bench.
 - Coins per floor, tier odds per phase and prices live in `data/economy.json` and `data/tier_odds.json` **(tune)**.
 - No phase can produce a Pokémon above its maximum tier, from the store or from merges.
 
