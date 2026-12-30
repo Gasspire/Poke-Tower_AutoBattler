@@ -30,6 +30,7 @@ UNTYPED_MODIFIERS = [
 
 FIRE_STATUS = Modifier(id=ModifierId.TYPE_STATUS, pokemon_type=PokemonType.FIRE)
 FIRE_DAMAGE = Modifier(id=ModifierId.TYPE_DAMAGE, pokemon_type=PokemonType.FIRE)
+DAMAGE_CARD = Modifier(id=ModifierId.TYPE_DAMAGE, pokemon_type=None)
 EXTRA_COIN = Modifier(id=ModifierId.EXTRA_COIN, pokemon_type=None)
 
 
@@ -58,11 +59,18 @@ def test_type_status_rejects_types_without_a_status_effect(pokemon_type: Pokemon
         Modifier(id=ModifierId.TYPE_STATUS, pokemon_type=pokemon_type)
 
 
-@pytest.mark.parametrize("modifier_id", [ModifierId.TYPE_DAMAGE, ModifierId.TYPE_STATUS])
-def test_typed_modifiers_reject_a_missing_type(modifier_id: ModifierId) -> None:
+def test_type_status_rejects_a_missing_type() -> None:
     # Act / Assert
     with pytest.raises(ValidationError, match="needs a Pokémon type"):
-        Modifier(id=modifier_id, pokemon_type=None)
+        Modifier(id=ModifierId.TYPE_STATUS, pokemon_type=None)
+
+
+def test_type_damage_accepts_a_type_not_chosen_yet() -> None:
+    # Act
+    modifier = Modifier(id=ModifierId.TYPE_DAMAGE, pokemon_type=None)
+
+    # Assert
+    assert modifier.pokemon_type is None
 
 
 @pytest.mark.parametrize("modifier_id", UNTYPED_MODIFIERS)
@@ -100,7 +108,7 @@ def test_reward_kind_has_exact_values() -> None:
     [
         (RewardKind.LIFE, None),
         (RewardKind.STATUS, FIRE_STATUS),
-        (RewardKind.MODIFIER, FIRE_DAMAGE),
+        (RewardKind.MODIFIER, DAMAGE_CARD),
         *[
             (RewardKind.MODIFIER, Modifier(id=modifier_id, pokemon_type=None))
             for modifier_id in UNTYPED_MODIFIERS
@@ -127,6 +135,7 @@ def test_boss_reward_accepts_a_modifier_of_its_kind(
         (RewardKind.STATUS, EXTRA_COIN, "STATUS reward needs a TYPE_STATUS modifier"),
         (RewardKind.MODIFIER, None, "MODIFIER reward needs a generic modifier"),
         (RewardKind.MODIFIER, FIRE_STATUS, "MODIFIER reward needs a generic modifier"),
+        (RewardKind.MODIFIER, FIRE_DAMAGE, "the player chooses the type of a TYPE_DAMAGE card"),
     ],
 )
 def test_boss_reward_rejects_a_modifier_of_another_kind(
@@ -851,6 +860,7 @@ def test_other_rewards_are_always_available(index: int, kind: str) -> None:
 FIRE_STATUS_PAYLOAD = {"id": "TYPE_STATUS", "pokemon_type": "Fire"}
 ICE_STATUS_PAYLOAD = {"id": "TYPE_STATUS", "pokemon_type": "Ice"}
 FIRE_DAMAGE_PAYLOAD = {"id": "TYPE_DAMAGE", "pokemon_type": "Fire"}
+DAMAGE_CARD_PAYLOAD = {"id": "TYPE_DAMAGE", "pokemon_type": None}
 EXTRA_COIN_PAYLOAD = {"id": "EXTRA_COIN", "pokemon_type": None}
 
 
@@ -902,3 +912,51 @@ def test_run_state_accepts_a_status_reward_for_another_type() -> None:
     assert run.pending_boss_rewards[1].modifier == Modifier(
         id=ModifierId.TYPE_STATUS, pokemon_type=PokemonType.ICE
     )
+
+
+def test_run_state_rejects_two_damage_modifiers_of_different_types() -> None:
+    # Arrange
+    water_damage = FIRE_DAMAGE_PAYLOAD | {"pokemon_type": "Water"}
+    payload = floor_1_payload(modifiers=[FIRE_DAMAGE_PAYLOAD, water_damage])
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="modifiers must be distinct"):
+        RunState.model_validate(payload)
+
+
+def test_run_state_rejects_an_owned_damage_modifier_without_a_type() -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match="an owned TYPE_DAMAGE modifier needs a type"):
+        RunState.model_validate(floor_1_payload(modifiers=[DAMAGE_CARD_PAYLOAD]))
+
+
+def test_run_state_accepts_the_damage_card_when_not_owned() -> None:
+    # Arrange
+    payload = floor_1_payload(
+        screen="BOSS_REWARD",
+        modifiers=[FIRE_STATUS_PAYLOAD],
+        pending_boss_rewards=[
+            reward_payloads()[0],
+            reward_payloads()[1] | {"modifier": ICE_STATUS_PAYLOAD},
+            reward_payloads()[2] | {"modifier": DAMAGE_CARD_PAYLOAD},
+        ],
+    )
+
+    # Act
+    run = RunState.model_validate(payload)
+
+    # Assert
+    assert run.pending_boss_rewards[2].modifier == DAMAGE_CARD
+
+
+def test_run_state_rejects_the_damage_card_once_owned() -> None:
+    # Arrange
+    payload = floor_1_payload(
+        screen="BOSS_REWARD",
+        modifiers=[FIRE_DAMAGE_PAYLOAD],
+        pending_boss_rewards=rewards_with(2, modifier=DAMAGE_CARD_PAYLOAD),
+    )
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="a reward repeats an owned modifier"):
+        RunState.model_validate(payload)

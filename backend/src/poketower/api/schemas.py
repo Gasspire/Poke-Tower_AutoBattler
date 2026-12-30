@@ -9,8 +9,6 @@ from poketower.domain.battle import EnemyType
 from poketower.domain.modifier import STATUS_TYPES, ModifierId
 from poketower.domain.pokemon_type import PokemonType
 
-_TYPED_MODIFIERS = frozenset({ModifierId.TYPE_DAMAGE, ModifierId.TYPE_STATUS})
-
 _Count = Annotated[int, Field(ge=0)]
 _NonEmptyStr = Annotated[str, Field(min_length=1)]
 # The upper limit is the largest integer that JavaScript reads exactly.
@@ -44,22 +42,35 @@ class _Contract(BaseModel):
 
 
 class Modifier(_Contract):
-    """A permanent modifier, with a Pokémon type only when its id needs one."""
+    """A permanent modifier, with a Pokémon type only when its id needs one.
+
+    TYPE_DAMAGE has no type while it is a card: the player chooses it when picking the card.
+    """
 
     id: ModifierId
     pokemon_type: PokemonType | None
 
     @model_validator(mode="after")
     def _check_type_matches_id(self) -> Self:
-        if self.id not in _TYPED_MODIFIERS:
-            if self.pokemon_type is not None:
-                raise ValueError(f"{self.id} does not take a Pokémon type")
-            return self
-        if self.pokemon_type is None:
-            raise ValueError(f"{self.id} needs a Pokémon type")
-        if self.id is ModifierId.TYPE_STATUS and self.pokemon_type not in STATUS_TYPES:
-            raise ValueError(f"{self.pokemon_type} has no status effect")
+        match self.id:
+            case ModifierId.TYPE_DAMAGE:
+                pass
+            case ModifierId.TYPE_STATUS:
+                if self.pokemon_type is None:
+                    raise ValueError(f"{self.id} needs a Pokémon type")
+                if self.pokemon_type not in STATUS_TYPES:
+                    raise ValueError(f"{self.pokemon_type} has no status effect")
+            case _:
+                if self.pokemon_type is not None:
+                    raise ValueError(f"{self.id} does not take a Pokémon type")
         return self
+
+
+def _without_chosen_type(modifier: Modifier) -> Modifier:
+    """Return the modifier as it appears on a card, where TYPE_DAMAGE has no type yet."""
+    if modifier.id is ModifierId.TYPE_DAMAGE:
+        return Modifier(id=modifier.id, pokemon_type=None)
+    return modifier
 
 
 class BossReward(_Contract):
@@ -83,6 +94,8 @@ class BossReward(_Contract):
             case RewardKind.MODIFIER:
                 if modifier_id in (None, ModifierId.TYPE_STATUS):
                     raise ValueError("a MODIFIER reward needs a generic modifier")
+                if self.modifier and self.modifier.pokemon_type is not None:
+                    raise ValueError("the player chooses the type of a TYPE_DAMAGE card")
         return self
 
 
@@ -250,9 +263,16 @@ class RunState(_Contract):
 
     @model_validator(mode="after")
     def _check_modifiers_never_repeat(self) -> Self:
-        owned = set(self.modifiers)
+        owned = {_without_chosen_type(modifier) for modifier in self.modifiers}
         if len(owned) != len(self.modifiers):
             raise ValueError("modifiers must be distinct")
         if any(reward.modifier in owned for reward in self.pending_boss_rewards):
             raise ValueError("a reward repeats an owned modifier")
+        return self
+
+    @model_validator(mode="after")
+    def _check_owned_damage_has_a_type(self) -> Self:
+        for modifier in self.modifiers:
+            if modifier.id is ModifierId.TYPE_DAMAGE and modifier.pokemon_type is None:
+                raise ValueError("an owned TYPE_DAMAGE modifier needs a type")
         return self
