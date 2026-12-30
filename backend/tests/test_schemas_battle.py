@@ -522,3 +522,45 @@ def test_battle_outcome_accepts_the_limits_of_lives_after_a_victory(lives: int) 
 
     # Assert
     assert outcome.lives == lives
+
+
+@pytest.mark.parametrize(
+    ("coins_earned", "streak_bonus", "coins"),
+    [(3, 1, 8), (2, 2, 5), (4, 1, 4), (0, 0, 0)],
+    ids=["usual", "all-bonus", "no-coins-before", "no-coins"],
+)
+def test_battle_outcome_accepts_consistent_coins_after_a_victory(
+    coins_earned: int, streak_bonus: int, coins: int
+) -> None:
+    # Arrange
+    payload = battle_outcome_payload(
+        "PLAYER", coins_earned=coins_earned, streak_bonus=streak_bonus, coins=coins
+    )
+
+    # Act
+    outcome = BattleOutcome.model_validate(payload)
+
+    # Assert
+    assert outcome.model_dump(mode="json") == payload
+
+
+@pytest.mark.parametrize(
+    ("winner", "changes", "message"),
+    [
+        (
+            "PLAYER",
+            {"coins_earned": 2, "streak_bonus": 3},
+            "streak_bonus must not exceed coins_earned",
+        ),
+        ("ENEMY", {"streak_bonus": 1}, "streak_bonus is only given after a victory"),
+        ("DRAW", {"streak_bonus": 1}, "streak_bonus is only given after a victory"),
+        ("PLAYER", {"coins_earned": 6, "coins": 5}, "coins_earned must not exceed coins"),
+    ],
+    ids=["bonus-above-earned", "bonus-after-defeat", "bonus-after-draw", "earned-above-total"],
+)
+def test_battle_outcome_rejects_inconsistent_coins(
+    winner: str, changes: dict[str, int], message: str
+) -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match=message):
+        BattleOutcome.model_validate(battle_outcome_payload(winner, **changes))

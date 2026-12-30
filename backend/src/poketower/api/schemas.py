@@ -487,3 +487,13 @@ class BattleOutcome(_Contract):
         if not is_victory and self.next_screen not in (RunScreen.LINEUP, RunScreen.GAME_OVER):
             raise ValueError(f"{self.next_screen} is only possible after a victory")
         return self
+
+    @model_validator(mode="after")
+    def _check_coins(self) -> Self:
+        if self.streak_bonus > 0 and self.battle.winner is not BattleWinner.PLAYER:
+            raise ValueError("streak_bonus is only given after a victory")
+        if self.streak_bonus > self.coins_earned:
+            raise ValueError("streak_bonus must not exceed coins_earned")
+        if self.coins_earned > self.coins:
+            raise ValueError("coins_earned must not exceed coins")
+        return self
