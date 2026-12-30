@@ -808,3 +808,97 @@ def test_run_state_rejects_an_incomplete_reward_set(
     # Act / Assert
     with pytest.raises(ValidationError, match=message):
         RunState.model_validate(payload)
+
+
+def rewards_with(index: int, **changes: Any) -> list[dict[str, Any]]:
+    """Build the three cards, with the given fields of one card changed."""
+    rewards = reward_payloads()
+    rewards[index] |= changes
+    return rewards
+
+
+@pytest.mark.parametrize(("lives", "available"), [(3, False), (2, True), (1, True)])
+def test_life_reward_is_available_only_below_three_lives(lives: int, available: bool) -> None:
+    # Arrange
+    valid = floor_1_payload(
+        screen="BOSS_REWARD",
+        lives=lives,
+        pending_boss_rewards=rewards_with(0, available=available),
+    )
+    invalid = valid | {"pending_boss_rewards": rewards_with(0, available=not available)}
+
+    # Act
+    run = RunState.model_validate(valid)
+
+    # Assert
+    assert run.pending_boss_rewards[0].available is available
+    with pytest.raises(ValidationError, match="LIFE reward has the wrong availability"):
+        RunState.model_validate(invalid)
+
+
+@pytest.mark.parametrize(("index", "kind"), [(1, "STATUS"), (2, "MODIFIER")])
+def test_other_rewards_are_always_available(index: int, kind: str) -> None:
+    # Arrange
+    payload = floor_1_payload(
+        screen="BOSS_REWARD", pending_boss_rewards=rewards_with(index, available=False)
+    )
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match=f"{kind} reward has the wrong availability"):
+        RunState.model_validate(payload)
+
+
+FIRE_STATUS_PAYLOAD = {"id": "TYPE_STATUS", "pokemon_type": "Fire"}
+ICE_STATUS_PAYLOAD = {"id": "TYPE_STATUS", "pokemon_type": "Ice"}
+FIRE_DAMAGE_PAYLOAD = {"id": "TYPE_DAMAGE", "pokemon_type": "Fire"}
+EXTRA_COIN_PAYLOAD = {"id": "EXTRA_COIN", "pokemon_type": None}
+
+
+@pytest.mark.parametrize("modifier", [FIRE_STATUS_PAYLOAD, EXTRA_COIN_PAYLOAD])
+def test_run_state_rejects_a_repeated_modifier(modifier: dict[str, Any]) -> None:
+    # Arrange
+    payload = floor_1_payload(modifiers=[modifier, modifier])
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="modifiers must be distinct"):
+        RunState.model_validate(payload)
+
+
+def test_run_state_accepts_modifiers_that_differ_by_id_or_type() -> None:
+    # Arrange
+    modifiers = [FIRE_STATUS_PAYLOAD, ICE_STATUS_PAYLOAD, FIRE_DAMAGE_PAYLOAD]
+
+    # Act
+    run = RunState.model_validate(floor_1_payload(modifiers=modifiers))
+
+    # Assert
+    assert run.model_dump(mode="json")["modifiers"] == modifiers
+
+
+@pytest.mark.parametrize("owned", [FIRE_STATUS_PAYLOAD, EXTRA_COIN_PAYLOAD])
+def test_run_state_rejects_a_reward_the_player_already_has(owned: dict[str, Any]) -> None:
+    # Arrange
+    payload = floor_1_payload(
+        screen="BOSS_REWARD", modifiers=[owned], pending_boss_rewards=reward_payloads()
+    )
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="a reward repeats an owned modifier"):
+        RunState.model_validate(payload)
+
+
+def test_run_state_accepts_a_status_reward_for_another_type() -> None:
+    # Arrange
+    payload = floor_1_payload(
+        screen="BOSS_REWARD",
+        modifiers=[FIRE_STATUS_PAYLOAD],
+        pending_boss_rewards=rewards_with(1, modifier=ICE_STATUS_PAYLOAD),
+    )
+
+    # Act
+    run = RunState.model_validate(payload)
+
+    # Assert
+    assert run.pending_boss_rewards[1].modifier == Modifier(
+        id=ModifierId.TYPE_STATUS, pokemon_type=PokemonType.ICE
+    )

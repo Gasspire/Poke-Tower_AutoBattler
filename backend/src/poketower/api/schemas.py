@@ -15,7 +15,8 @@ _Count = Annotated[int, Field(ge=0)]
 _NonEmptyStr = Annotated[str, Field(min_length=1)]
 # The upper limit is the largest integer that JavaScript reads exactly.
 _Seed = Annotated[int, Field(ge=0, le=2**53 - 1)]
-_Lives = Annotated[int, Field(ge=0, le=3)]
+_MAX_LIVES = 3
+_Lives = Annotated[int, Field(ge=0, le=_MAX_LIVES)]
 
 
 class RunScreen(StrEnum):
@@ -237,4 +238,21 @@ class RunState(_Contract):
             raise ValueError("rewards must have indexes 0, 1 and 2")
         if {reward.kind for reward in rewards} != set(RewardKind):
             raise ValueError("rewards must have one card of each kind")
+        return self
+
+    @model_validator(mode="after")
+    def _check_reward_availability(self) -> Self:
+        for reward in self.pending_boss_rewards:
+            expected = reward.kind is not RewardKind.LIFE or self.lives < _MAX_LIVES
+            if reward.available is not expected:
+                raise ValueError(f"the {reward.kind} reward has the wrong availability")
+        return self
+
+    @model_validator(mode="after")
+    def _check_modifiers_never_repeat(self) -> Self:
+        owned = set(self.modifiers)
+        if len(owned) != len(self.modifiers):
+            raise ValueError("modifiers must be distinct")
+        if any(reward.modifier in owned for reward in self.pending_boss_rewards):
+            raise ValueError("a reward repeats an owned modifier")
         return self
