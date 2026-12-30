@@ -1,6 +1,7 @@
 """The models exchanged between the API and the UI."""
 
 from enum import StrEnum
+from itertools import pairwise
 from typing import Annotated, Literal, Self
 
 from pydantic import (
@@ -400,3 +401,30 @@ class BattleEnd(_Event):
 BattleEvent = Annotated[
     Attack | StatusApplied | DotTick | SkippedTurn | BattleEnd, Field(discriminator="type")
 ]
+
+
+class BattleResult(_Contract):
+    """How a battle went, with every event in order so that the UI can replay it."""
+
+    winner: BattleWinner
+    ticks: _Count
+    player_hp: int
+    player_max_hp: int
+    enemy_hp: int
+    enemy_max_hp: int
+    events: Annotated[list[BattleEvent], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _check_event_order(self) -> Self:
+        if any(later.tick < earlier.tick for earlier, later in pairwise(self.events)):
+            raise ValueError("event ticks must not decrease")
+        *others, last = self.events
+        if not isinstance(last, BattleEnd):
+            raise ValueError("the last event must be BattleEnd")
+        if any(isinstance(event, BattleEnd) for event in others):
+            raise ValueError("BattleEnd must appear only once")
+        if last.winner is not self.winner:
+            raise ValueError("BattleEnd must match the winner")
+        if last.tick != self.ticks:
+            raise ValueError("BattleEnd must match the ticks")
+        return self

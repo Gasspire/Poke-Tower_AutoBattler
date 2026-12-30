@@ -7,6 +7,7 @@ from poketower.api.schemas import (
     Attack,
     BattleEnd,
     BattleEvent,
+    BattleResult,
     DotTick,
     SkippedTurn,
     StatusApplied,
@@ -198,3 +199,113 @@ def test_event_rejects_an_invalid_value(
     # Assert
     [detail] = error.value.errors()
     assert detail["loc"] == (field,)
+
+
+def battle_result_payload(**changes: Any) -> dict[str, Any]:
+    """Build a won battle with one event of each type, with the given fields changed."""
+    return {
+        "winner": "PLAYER",
+        "ticks": 20,
+        "player_hp": 40,
+        "player_max_hp": 100,
+        "enemy_hp": 0,
+        "enemy_max_hp": 100,
+        "events": [
+            attack_payload(tick=8),
+            status_applied_payload(tick=8),
+            dot_tick_payload(tick=10),
+            skipped_turn_payload(tick=12),
+            battle_end_payload(tick=20),
+        ],
+    } | changes
+
+
+def test_battle_result_survives_a_json_round_trip() -> None:
+    # Arrange
+    payload = battle_result_payload()
+    result = BattleResult.model_validate(payload)
+
+    # Act
+    read_back = BattleResult.model_validate_json(result.model_dump_json())
+
+    # Assert
+    assert read_back == result
+    assert read_back.model_dump(mode="json") == payload
+    assert [type(event) for event in read_back.events] == [
+        Attack,
+        StatusApplied,
+        DotTick,
+        SkippedTurn,
+        BattleEnd,
+    ]
+
+
+def test_battle_result_accepts_only_the_final_event() -> None:
+    # Act
+    result = BattleResult.model_validate(battle_result_payload(events=[battle_end_payload()]))
+
+    # Assert
+    assert len(result.events) == 1
+
+
+def test_battle_result_rejects_an_empty_event_list() -> None:
+    # Act
+    with pytest.raises(ValidationError) as error:
+        BattleResult.model_validate(battle_result_payload(events=[]))
+
+    # Assert
+    [detail] = error.value.errors()
+    assert detail["loc"] == ("events",)
+    assert detail["type"] == "too_short"
+
+
+@pytest.mark.parametrize(
+    ("events", "message"),
+    [
+        ([attack_payload()], "the last event must be BattleEnd"),
+        ([battle_end_payload(), attack_payload(tick=20)], "the last event must be BattleEnd"),
+        ([battle_end_payload(), battle_end_payload()], "BattleEnd must appear only once"),
+        (
+            [attack_payload(tick=10), attack_payload(tick=9), battle_end_payload()],
+            "event ticks must not decrease",
+        ),
+        (
+            [attack_payload(tick=21), battle_end_payload(tick=20)],
+            "event ticks must not decrease",
+        ),
+        ([battle_end_payload(winner="ENEMY")], "BattleEnd must match the winner"),
+        ([battle_end_payload(tick=19)], "BattleEnd must match the ticks"),
+    ],
+    ids=[
+        "no-end",
+        "end-not-last",
+        "two-ends",
+        "ticks-decrease",
+        "end-before-last-tick",
+        "other-winner",
+        "other-tick",
+    ],
+)
+def test_battle_result_rejects_an_inconsistent_event_list(
+    events: list[dict[str, Any]], message: str
+) -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match=message):
+        BattleResult.model_validate(battle_result_payload(events=events))
+
+
+def test_battle_result_schema_declares_the_event_discriminator() -> None:
+    # Act
+    schema = BattleResult.model_json_schema(mode="serialization")
+
+    # Assert
+    discriminator = schema["properties"]["events"]["items"]["discriminator"]
+    assert discriminator["propertyName"] == "type"
+    assert set(discriminator["mapping"]) == {
+        "Attack",
+        "StatusApplied",
+        "DotTick",
+        "SkippedTurn",
+        "BattleEnd",
+    }
+    assert all("type" in schema["$defs"][name]["required"] for name in discriminator["mapping"])
