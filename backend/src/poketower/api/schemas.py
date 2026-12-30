@@ -51,6 +51,11 @@ class RunScreen(StrEnum):
     GAME_OVER = "GAME_OVER"
 
 
+def _check_lives_match_screen(lives: int, screen: RunScreen) -> None:
+    if (lives == 0) != (screen is RunScreen.GAME_OVER):
+        raise ValueError("lives must be 0 on GAME_OVER and only there")
+
+
 class RewardKind(StrEnum):
     """The three kinds of card proposed after a boss."""
 
@@ -261,8 +266,7 @@ class RunState(_Contract):
 
     @model_validator(mode="after")
     def _check_screen(self) -> Self:
-        if (self.lives == 0) != (self.screen is RunScreen.GAME_OVER):
-            raise ValueError("lives must be 0 on GAME_OVER and only there")
+        _check_lives_match_screen(self.lives, self.screen)
         is_run_over = self.screen in (RunScreen.VICTORY, RunScreen.GAME_OVER)
         if self.next_enemy is None and not is_run_over:
             raise ValueError(f"next_enemy is required on {self.screen}")
@@ -447,4 +451,39 @@ class BattleResult(_Contract):
             return self
         if self.winner is not expected:
             raise ValueError(f"the winner must be {expected}")
+        return self
+
+
+class BattleOutcome(_Contract):
+    """What a battle changed in the run: coins, lives and the screen to show next."""
+
+    battle: BattleResult
+    coins_earned: _Count
+    streak_bonus: _Count
+    coins: _Count
+    lives_lost: Annotated[int, Field(ge=0, le=1)]
+    lives: _Lives
+    next_screen: RunScreen
+
+    @model_validator(mode="after")
+    def _check_lives_lost(self) -> Self:
+        expected = 0 if self.battle.winner is BattleWinner.PLAYER else 1
+        if self.lives_lost != expected:
+            raise ValueError(
+                f"lives_lost must be {expected} when the winner is {self.battle.winner}"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _check_lives_before_the_battle(self) -> Self:
+        if not 1 <= self.lives + self.lives_lost <= _MAX_LIVES:
+            raise ValueError(f"lives before the battle must be 1 to {_MAX_LIVES}")
+        return self
+
+    @model_validator(mode="after")
+    def _check_next_screen(self) -> Self:
+        _check_lives_match_screen(self.lives, self.next_screen)
+        is_victory = self.battle.winner is BattleWinner.PLAYER
+        if not is_victory and self.next_screen not in (RunScreen.LINEUP, RunScreen.GAME_OVER):
+            raise ValueError(f"{self.next_screen} is only possible after a victory")
         return self

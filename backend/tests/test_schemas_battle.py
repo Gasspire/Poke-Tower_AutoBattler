@@ -7,6 +7,7 @@ from poketower.api.schemas import (
     Attack,
     BattleEnd,
     BattleEvent,
+    BattleOutcome,
     BattleResult,
     DotTick,
     SkippedTurn,
@@ -380,3 +381,144 @@ def test_battle_result_rejects_a_winner_that_does_not_match_an_empty_bar(
     # Act / Assert
     with pytest.raises(ValidationError, match=f"the winner must be {expected}"):
         BattleResult.model_validate(finished_battle_payload(winner, player_hp, enemy_hp))
+
+
+BATTLES = {
+    "PLAYER": finished_battle_payload("PLAYER", 40, 0),
+    "ENEMY": finished_battle_payload("ENEMY", 0, 40),
+    "DRAW": finished_battle_payload("DRAW", 50, 50),
+}
+
+
+def battle_outcome_payload(winner: str, **changes: Any) -> dict[str, Any]:
+    """Build a valid outcome for the given winner, with the given fields changed."""
+    is_victory = winner == "PLAYER"
+    return {
+        "battle": BATTLES[winner],
+        "coins_earned": 2,
+        "streak_bonus": 0,
+        "coins": 5,
+        "lives_lost": 0 if is_victory else 1,
+        "lives": 3 if is_victory else 2,
+        "next_screen": "LINEUP",
+    } | changes
+
+
+@pytest.mark.parametrize("winner", ["PLAYER", "ENEMY", "DRAW"])
+def test_battle_outcome_accepts_each_winner(winner: str) -> None:
+    # Arrange
+    payload = battle_outcome_payload(winner)
+
+    # Act
+    outcome = BattleOutcome.model_validate(payload)
+
+    # Assert
+    assert outcome.model_dump(mode="json") == payload
+
+
+@pytest.mark.parametrize("winner", ["ENEMY", "DRAW"])
+def test_battle_outcome_accepts_the_loss_of_the_last_life(winner: str) -> None:
+    # Arrange
+    payload = battle_outcome_payload(winner, lives=0, next_screen="GAME_OVER")
+
+    # Act
+    outcome = BattleOutcome.model_validate(payload)
+
+    # Assert
+    assert outcome.lives == 0
+
+
+@pytest.mark.parametrize("next_screen", ["BOSS_BENCH_OVERFLOW", "BOSS_REWARD", "VICTORY"])
+def test_battle_outcome_accepts_the_boss_screens_after_a_victory(next_screen: str) -> None:
+    # Act
+    outcome = BattleOutcome.model_validate(
+        battle_outcome_payload("PLAYER", next_screen=next_screen)
+    )
+
+    # Assert
+    assert outcome.next_screen == next_screen
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("coins_earned", -1),
+        ("streak_bonus", -1),
+        ("coins", -1),
+        ("lives_lost", -1),
+        ("lives_lost", 2),
+        ("lives", -1),
+        ("lives", 4),
+    ],
+)
+def test_battle_outcome_rejects_a_value_out_of_range(field: str, value: int) -> None:
+    # Act
+    with pytest.raises(ValidationError) as error:
+        BattleOutcome.model_validate(battle_outcome_payload("PLAYER", **{field: value}))
+
+    # Assert
+    [detail] = error.value.errors()
+    assert detail["loc"] == (field,)
+
+
+@pytest.mark.parametrize(("winner", "lives_lost"), [("PLAYER", 1), ("ENEMY", 0), ("DRAW", 0)])
+def test_battle_outcome_rejects_lives_lost_that_do_not_match_the_winner(
+    winner: str, lives_lost: int
+) -> None:
+    # Arrange
+    payload = battle_outcome_payload(winner, lives_lost=lives_lost)
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="lives_lost must be"):
+        BattleOutcome.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    ("lives", "next_screen"), [(0, "LINEUP"), (1, "GAME_OVER"), (2, "GAME_OVER")]
+)
+def test_battle_outcome_rejects_lives_that_do_not_match_the_next_screen(
+    lives: int, next_screen: str
+) -> None:
+    # Arrange
+    payload = battle_outcome_payload("ENEMY", lives=lives, next_screen=next_screen)
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="lives must be 0 on GAME_OVER and only there"):
+        BattleOutcome.model_validate(payload)
+
+
+@pytest.mark.parametrize("winner", ["ENEMY", "DRAW"])
+@pytest.mark.parametrize("next_screen", ["BOSS_BENCH_OVERFLOW", "BOSS_REWARD", "VICTORY"])
+def test_battle_outcome_rejects_the_boss_screens_after_a_defeat(
+    winner: str, next_screen: str
+) -> None:
+    # Arrange
+    payload = battle_outcome_payload(winner, next_screen=next_screen)
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match=f"{next_screen} is only possible after a victory"):
+        BattleOutcome.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    ("winner", "lives", "next_screen"),
+    [("PLAYER", 0, "GAME_OVER"), ("ENEMY", 3, "LINEUP"), ("DRAW", 3, "LINEUP")],
+)
+def test_battle_outcome_rejects_impossible_lives_before_the_battle(
+    winner: str, lives: int, next_screen: str
+) -> None:
+    # Arrange
+    payload = battle_outcome_payload(winner, lives=lives, next_screen=next_screen)
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="lives before the battle must be 1 to 3"):
+        BattleOutcome.model_validate(payload)
+
+
+@pytest.mark.parametrize("lives", [1, 3])
+def test_battle_outcome_accepts_the_limits_of_lives_after_a_victory(lives: int) -> None:
+    # Act
+    outcome = BattleOutcome.model_validate(battle_outcome_payload("PLAYER", lives=lives))
+
+    # Assert
+    assert outcome.lives == lives
