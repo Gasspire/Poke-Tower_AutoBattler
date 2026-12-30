@@ -1,9 +1,9 @@
 """The models exchanged between the API and the UI."""
 
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from poketower.domain.battle import EnemyType
 from poketower.domain.modifier import STATUS_TYPES, ModifierId
@@ -39,6 +39,12 @@ class _Contract(BaseModel):
     """Base of every contract model: read-only, with all fields required in the output schema."""
 
     model_config = ConfigDict(frozen=True, json_schema_serialization_defaults_required=True)
+
+
+class _Request(_Contract):
+    """Base of every request: an unknown field is an error, so a typo fails at once."""
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class Modifier(_Contract):
@@ -276,3 +282,37 @@ class RunState(_Contract):
             if modifier.id is ModifierId.TYPE_DAMAGE and modifier.pokemon_type is None:
                 raise ValueError("an owned TYPE_DAMAGE modifier needs a type")
         return self
+
+
+class NewRunRequest(_Request):
+    """Start a run. Without a seed, the server chooses one."""
+
+    trainer_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    starter: Literal["bulbasaur", "charmander", "squirtle"]
+    seed: _Seed | None = None
+
+
+class BuyRequest(_Request):
+    """Buy one of the store offers."""
+
+    offer_index: Annotated[int, Field(ge=0, le=3)]
+
+
+class LineupRequest(_Request):
+    """Replace the whole team. Units left out go to the bench."""
+
+    lineup: Annotated[list[str | None], Field(min_length=3, max_length=6)]
+
+    @model_validator(mode="after")
+    def _check_uids_are_distinct(self) -> Self:
+        uids = [uid for uid in self.lineup if uid is not None]
+        if len(set(uids)) != len(uids):
+            raise ValueError("uids must be distinct")
+        return self
+
+
+class BossRewardRequest(_Request):
+    """Pick one of the cards. The type is only for the TYPE_DAMAGE card."""
+
+    reward_index: Annotated[int, Field(ge=0, le=2)]
+    pokemon_type: PokemonType | None = None
