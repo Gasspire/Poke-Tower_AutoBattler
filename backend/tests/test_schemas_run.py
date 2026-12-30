@@ -716,3 +716,95 @@ def test_run_state_rejects_lives_that_do_not_match_the_screen(screen: str, lives
     # Act / Assert
     with pytest.raises(ValidationError, match="lives must be 0 on GAME_OVER and only there"):
         RunState.model_validate(payload)
+
+
+def reward_payloads() -> list[dict[str, Any]]:
+    """Build the three cards proposed to a player who has 3 lives and no modifiers."""
+    return [
+        {"index": 0, "kind": "LIFE", "available": False, "modifier": None},
+        {
+            "index": 1,
+            "kind": "STATUS",
+            "available": True,
+            "modifier": {"id": "TYPE_STATUS", "pokemon_type": "Fire"},
+        },
+        {
+            "index": 2,
+            "kind": "MODIFIER",
+            "available": True,
+            "modifier": {"id": "EXTRA_COIN", "pokemon_type": None},
+        },
+    ]
+
+
+@pytest.mark.parametrize("screen", ["BOSS_REWARD", "BOSS_BENCH_OVERFLOW"])
+def test_run_state_accepts_a_full_reward_set_after_a_boss(screen: str) -> None:
+    # Arrange
+    payload = floor_1_payload(screen=screen, pending_boss_rewards=reward_payloads())
+
+    # Act
+    run = RunState.model_validate(payload)
+
+    # Assert
+    assert [reward.kind for reward in run.pending_boss_rewards] == list(RewardKind)
+
+
+def test_run_state_accepts_no_rewards_on_bench_overflow() -> None:
+    # Arrange
+    payload = floor_1_payload(screen="BOSS_BENCH_OVERFLOW", pending_boss_rewards=[])
+
+    # Act
+    run = RunState.model_validate(payload)
+
+    # Assert
+    assert run.pending_boss_rewards == []
+
+
+def test_run_state_rejects_no_rewards_on_boss_reward() -> None:
+    # Arrange
+    payload = floor_1_payload(screen="BOSS_REWARD", pending_boss_rewards=[])
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="rewards are required on BOSS_REWARD"):
+        RunState.model_validate(payload)
+
+
+@pytest.mark.parametrize(("screen", "lives"), [("LINEUP", 3), ("VICTORY", 3), ("GAME_OVER", 0)])
+@pytest.mark.parametrize("count", [1, 3])
+def test_run_state_rejects_rewards_on_other_screens(screen: str, lives: int, count: int) -> None:
+    # Arrange
+    payload = floor_1_payload(
+        screen=screen, lives=lives, pending_boss_rewards=reward_payloads()[:count]
+    )
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match=f"rewards are not allowed on {screen}"):
+        RunState.model_validate(payload)
+
+
+REPEATED_INDEX = [*reward_payloads()[:2], reward_payloads()[2] | {"index": 1}]
+REPEATED_KIND = [
+    *reward_payloads()[:2],
+    reward_payloads()[1] | {"index": 2, "modifier": {"id": "TYPE_STATUS", "pokemon_type": "Ice"}},
+]
+
+
+@pytest.mark.parametrize("screen", ["BOSS_REWARD", "BOSS_BENCH_OVERFLOW"])
+@pytest.mark.parametrize(
+    ("rewards", "message"),
+    [
+        (reward_payloads()[:2], "rewards must have indexes 0, 1 and 2"),
+        (REPEATED_INDEX, "rewards must have indexes 0, 1 and 2"),
+        (REPEATED_KIND, "rewards must have one card of each kind"),
+    ],
+    ids=["two-rewards", "repeated-index", "repeated-kind"],
+)
+def test_run_state_rejects_an_incomplete_reward_set(
+    screen: str, rewards: list[dict[str, Any]], message: str
+) -> None:
+    # Arrange
+    payload = floor_1_payload(screen=screen, pending_boss_rewards=rewards)
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match=message):
+        RunState.model_validate(payload)

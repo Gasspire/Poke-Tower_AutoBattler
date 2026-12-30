@@ -223,3 +223,18 @@ class RunState(_Contract):
         if self.next_enemy is None and not is_run_over:
             raise ValueError(f"next_enemy is required on {self.screen}")
         return self
+
+    @model_validator(mode="after")
+    def _check_reward_set(self) -> Self:
+        rewards = self.pending_boss_rewards
+        if not rewards:
+            if self.screen is RunScreen.BOSS_REWARD:
+                raise ValueError("rewards are required on BOSS_REWARD")
+            return self
+        if self.screen not in (RunScreen.BOSS_REWARD, RunScreen.BOSS_BENCH_OVERFLOW):
+            raise ValueError(f"rewards are not allowed on {self.screen}")
+        if sorted(reward.index for reward in rewards) != [0, 1, 2]:
+            raise ValueError("rewards must have indexes 0, 1 and 2")
+        if {reward.kind for reward in rewards} != set(RewardKind):
+            raise ValueError("rewards must have one card of each kind")
+        return self
