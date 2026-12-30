@@ -441,14 +441,17 @@ class BattleResult(_Contract):
         return self
 
     @model_validator(mode="after")
-    def _check_winner_matches_empty_bar(self) -> Self:
-        if self.enemy_hp == 0:
-            # The player also wins when both bars reach 0 on the same tick.
+    def _check_winner_matches_hp(self) -> Self:
+        # Cross-multiplied, so the HP percentages are compared exactly.
+        player_share = self.player_hp * self.enemy_max_hp
+        enemy_share = self.enemy_hp * self.player_max_hp
+        # The player also wins when both bars reach 0 on the same tick.
+        if self.enemy_hp == 0 or player_share > enemy_share:
             expected = BattleWinner.PLAYER
-        elif self.player_hp == 0:
+        elif player_share < enemy_share:
             expected = BattleWinner.ENEMY
         else:
-            return self
+            expected = BattleWinner.DRAW
         if self.winner is not expected:
             raise ValueError(f"the winner must be {expected}")
         return self

@@ -383,6 +383,43 @@ def test_battle_result_rejects_a_winner_that_does_not_match_an_empty_bar(
         BattleResult.model_validate(finished_battle_payload(winner, player_hp, enemy_hp))
 
 
+@pytest.mark.parametrize(
+    ("winner", "player_hp", "enemy_hp", "expected"),
+    [
+        ("ENEMY", 60, 40, "PLAYER"),
+        ("DRAW", 60, 40, "PLAYER"),
+        ("PLAYER", 40, 60, "ENEMY"),
+        ("DRAW", 40, 60, "ENEMY"),
+        ("PLAYER", 50, 50, "DRAW"),
+        ("ENEMY", 50, 50, "DRAW"),
+    ],
+)
+def test_battle_result_rejects_a_winner_that_does_not_match_the_hp_percentages(
+    winner: str, player_hp: int, enemy_hp: int, expected: str
+) -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match=f"the winner must be {expected}"):
+        BattleResult.model_validate(finished_battle_payload(winner, player_hp, enemy_hp))
+
+
+@pytest.mark.parametrize(
+    ("player_hp", "enemy_hp", "expected"),
+    [(60, 90, "PLAYER"), (40, 150, "ENEMY"), (50, 100, "DRAW")],
+)
+def test_battle_result_compares_percentages_and_not_hp(
+    player_hp: int, enemy_hp: int, expected: str
+) -> None:
+    # Arrange
+    payload = finished_battle_payload(expected, player_hp, enemy_hp)
+    payload["enemy_max_hp"] = 200
+
+    # Act
+    result = BattleResult.model_validate(payload)
+
+    # Assert
+    assert result.winner == expected
+
+
 BATTLES = {
     "PLAYER": finished_battle_payload("PLAYER", 40, 0),
     "ENEMY": finished_battle_payload("ENEMY", 0, 40),
