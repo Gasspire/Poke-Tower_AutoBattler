@@ -106,10 +106,12 @@ def test_unknown_event_type_is_rejected() -> None:
     assert detail["type"] == "union_tag_invalid"
 
 
-@pytest.mark.parametrize("effectiveness", [0, 0.25, 0.5, 1, 2, 4])
-def test_attack_accepts_every_effectiveness_of_the_game(effectiveness: float) -> None:
+@pytest.mark.parametrize(
+    ("effectiveness", "damage"), [(0, 0), (0.25, 5), (0.5, 10), (1, 20), (2, 40), (4, 80)]
+)
+def test_attack_accepts_every_effectiveness_of_the_game(effectiveness: float, damage: int) -> None:
     # Act
-    event = Attack.model_validate(attack_payload(effectiveness=effectiveness, damage=0))
+    event = Attack.model_validate(attack_payload(effectiveness=effectiveness, damage=damage))
 
     # Assert
     assert event.effectiveness == effectiveness
@@ -506,9 +508,26 @@ def test_battle_result_rejects_remaining_hp_that_differ_from_the_events(
         BattleResult.model_validate(battle_result_payload(**changes))
 
 
-def test_battle_result_rejects_a_battle_that_continues_after_an_empty_bar() -> None:
+def test_battle_result_accepts_damage_over_time_on_the_player_bar() -> None:
     # Arrange
-    payload = finished_battle_payload("PLAYER", 40, 0)
+    dot = dot_tick_payload(side="PLAYER", damage=5, target_hp=95)
+    payload = battle_result_payload(
+        winner="ENEMY", player_hp=95, enemy_hp=100, events=[dot, battle_end_payload(winner="ENEMY")]
+    )
+
+    # Act
+    result = BattleResult.model_validate(payload)
+
+    # Assert
+    assert result.player_hp == 95
+
+
+@pytest.mark.parametrize(("winner", "player_hp", "enemy_hp"), [("PLAYER", 40, 0), ("ENEMY", 0, 40)])
+def test_battle_result_rejects_a_battle_that_continues_after_an_empty_bar(
+    winner: str, player_hp: int, enemy_hp: int
+) -> None:
+    # Arrange
+    payload = finished_battle_payload(winner, player_hp, enemy_hp)
     payload["ticks"] = 21
     payload["events"][-1]["tick"] = 21
 
