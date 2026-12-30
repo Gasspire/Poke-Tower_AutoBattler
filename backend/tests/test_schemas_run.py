@@ -617,8 +617,12 @@ EXTRA_SHOP_OFFER_PAYLOAD = {"id": "EXTRA_SHOP_OFFER", "pokemon_type": None}
 
 
 def offers_with_indexes(*indexes: int) -> list[dict[str, Any]]:
-    """Build one store offer per given index."""
-    return [shop_offer_payload(index=index) for index in indexes]
+    """Build one store offer per given index, each with a different species."""
+    species = ["pidgey", "rattata", "gastly", "machop", "zubat"]
+    return [
+        shop_offer_payload(index=index, species_id=species_id)
+        for index, species_id in zip(indexes, species, strict=False)
+    ]
 
 
 def test_run_state_rejects_two_offers_with_the_same_index() -> None:
@@ -628,6 +632,19 @@ def test_run_state_rejects_two_offers_with_the_same_index() -> None:
     # Act / Assert
     with pytest.raises(ValidationError, match="store offers must have distinct indexes"):
         RunState.model_validate(payload)
+
+
+@pytest.mark.parametrize("sold", [False, True])
+def test_run_state_rejects_two_offers_of_the_same_species(sold: bool) -> None:
+    # Arrange
+    offers = [
+        shop_offer_payload(index=0, species_id="rattata", sold=sold),
+        shop_offer_payload(index=1, species_id="rattata"),
+    ]
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="store offers must have distinct species"):
+        RunState.model_validate(floor_1_payload(shop_offers=offers))
 
 
 def test_run_state_accepts_four_offers_with_the_extra_offer_modifier() -> None:

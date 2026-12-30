@@ -260,6 +260,8 @@ class RunState(_Contract):
             raise ValueError(f"at most {max_offers} store offers are allowed")
         if len({offer.index for offer in self.shop_offers}) != len(self.shop_offers):
             raise ValueError("store offers must have distinct indexes")
+        if len({offer.species_id for offer in self.shop_offers}) != len(self.shop_offers):
+            raise ValueError("store offers must have distinct species")
         if any(offer.index >= max_offers for offer in self.shop_offers):
             raise ValueError(f"store offer indexes must be below {max_offers}")
         return self
