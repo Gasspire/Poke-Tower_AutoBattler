@@ -3,9 +3,16 @@
 from enum import StrEnum
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
-from poketower.domain.battle import EnemyType
+from poketower.domain.battle import BattleWinner, EnemyType, Side, StatusEffect
 from poketower.domain.modifier import STATUS_TYPES, ModifierId
 from poketower.domain.pokemon_type import PokemonType
 
@@ -15,6 +22,21 @@ _NonEmptyStr = Annotated[str, Field(min_length=1)]
 _Seed = Annotated[int, Field(ge=0, le=2**53 - 1)]
 _MAX_LIVES = 3
 _Lives = Annotated[int, Field(ge=0, le=_MAX_LIVES)]
+_Slot = Annotated[int, Field(ge=0, le=5)]
+
+
+def _check_effectiveness(value: float) -> float:
+    if value not in (0, 0.25, 0.5, 1, 2, 4):
+        raise ValueError("effectiveness must be 0, 0.25, 0.5, 1, 2 or 4")
+    return value
+
+
+# Literal does not allow floats, so the values are checked here and added to the schema by hand.
+_Effectiveness = Annotated[
+    float,
+    AfterValidator(_check_effectiveness),
+    Field(json_schema_extra={"enum": [0, 0.25, 0.5, 1, 2, 4]}),
+]
 
 
 class RunScreen(StrEnum):
@@ -316,3 +338,65 @@ class BossRewardRequest(_Request):
 
     reward_index: Annotated[int, Field(ge=0, le=2)]
     pokemon_type: PokemonType | None = None
+
+
+class _Event(_Contract):
+    """Base of every battle event. Each one adds its own `type`, used to tell events apart."""
+
+    tick: _Count
+
+
+class Attack(_Event):
+    """A Pokémon attacks. Without a target slot, the hit goes straight to the bar of that side."""
+
+    type: Literal["Attack"] = "Attack"
+    side: Side
+    slot: _Slot
+    target_side: Side
+    target_slot: _Slot | None
+    move: str
+    effectiveness: _Effectiveness
+    damage: _Count
+    target_hp: _Count
+
+
+class StatusApplied(_Event):
+    """A Pokémon gets a status effect. The duration is null when not known in advance."""
+
+    type: Literal["StatusApplied"] = "StatusApplied"
+    side: Side
+    slot: _Slot
+    effect: StatusEffect
+    duration_ticks: _Count | None
+
+
+class DotTick(_Event):
+    """A status effect deals damage to the bar of the affected Pokémon's side."""
+
+    type: Literal["DotTick"] = "DotTick"
+    side: Side
+    slot: _Slot
+    effect: Literal[StatusEffect.BURN, StatusEffect.POISON]
+    damage: _Count
+    target_hp: _Count
+
+
+class SkippedTurn(_Event):
+    """A Pokémon misses its attack because of a status effect."""
+
+    type: Literal["SkippedTurn"] = "SkippedTurn"
+    side: Side
+    slot: _Slot
+    effect: Literal[StatusEffect.PARALYSIS, StatusEffect.FREEZE, StatusEffect.SLEEP]
+
+
+class BattleEnd(_Event):
+    """The battle is over."""
+
+    type: Literal["BattleEnd"] = "BattleEnd"
+    winner: BattleWinner
+
+
+BattleEvent = Annotated[
+    Attack | StatusApplied | DotTick | SkippedTurn | BattleEnd, Field(discriminator="type")
+]
