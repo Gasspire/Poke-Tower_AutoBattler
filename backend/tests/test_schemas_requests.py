@@ -163,3 +163,12 @@ def test_requests_reject_an_unknown_field(model: type[BaseModel], payload: dict[
     [detail] = error.value.errors()
     assert detail["loc"] == ("unknown",)
     assert detail["type"] == "extra_forbidden"
+
+
+def test_lineup_request_rejects_an_empty_uid() -> None:
+    # Act
+    with pytest.raises(ValidationError) as error:
+        LineupRequest.model_validate({"lineup": ["u_01", "", None]})
+
+    # Assert
+    assert "string_too_short" in [detail["type"] for detail in error.value.errors()]

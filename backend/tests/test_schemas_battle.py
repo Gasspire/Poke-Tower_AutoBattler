@@ -186,6 +186,7 @@ def test_skipped_turn_accepts_effects_that_stop_attacks(effect: str) -> None:
         (Attack, attack_payload(damage=-1), "damage"),
         (Attack, attack_payload(target_hp=-1), "target_hp"),
         (Attack, attack_payload(tick=-1), "tick"),
+        (Attack, attack_payload(move=""), "move"),
         (StatusApplied, status_applied_payload(slot=6), "slot"),
         (StatusApplied, status_applied_payload(duration_ticks=-1), "duration_ticks"),
         (DotTick, dot_tick_payload(effect="FREEZE"), "effect"),

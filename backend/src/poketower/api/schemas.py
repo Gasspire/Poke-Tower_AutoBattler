@@ -139,7 +139,7 @@ class BossReward(_Contract):
 class EnemySlot(_Contract):
     """One Pokémon of the enemy team."""
 
-    species_id: str
+    species_id: _NonEmptyStr
     is_shiny: bool
 
 
@@ -170,8 +170,8 @@ class NextEnemy(_Contract):
 class LineupUnit(_Contract):
     """One Pokémon of the player's team."""
 
-    uid: str
-    species_id: str
+    uid: _NonEmptyStr
+    species_id: _NonEmptyStr
     is_shiny: bool
     pending_evolution: bool
 
@@ -179,10 +179,10 @@ class LineupUnit(_Contract):
 class BenchStack(_Contract):
     """Identical copies that share one bench slot."""
 
-    stack_id: str
-    species_id: str
+    stack_id: _NonEmptyStr
+    species_id: _NonEmptyStr
     is_shiny: bool
-    uids: Annotated[list[str], Field(min_length=1)]
+    uids: Annotated[list[_NonEmptyStr], Field(min_length=1)]
     pending_evolution: bool
 
     @model_validator(mode="after")
@@ -196,7 +196,7 @@ class ShopOffer(_Contract):
     """One Pokémon for sale in the store."""
 
     index: Annotated[int, Field(ge=0, le=3)]
-    species_id: str
+    species_id: _NonEmptyStr
     cost: Annotated[int, Field(ge=1)]
     sold: bool
 
@@ -232,7 +232,7 @@ class RunState(_Contract):
     reroll_cost: _Count
     shop_locked: bool
     next_enemy: NextEnemy | None
-    defeated_bosses: list[str]
+    defeated_bosses: list[_NonEmptyStr]
     pending_boss_rewards: list[BossReward]
     stats: RunStats
 
@@ -358,7 +358,7 @@ class BuyRequest(_Request):
 class LineupRequest(_Request):
     """Replace the whole team. Units left out go to the bench."""
 
-    lineup: Annotated[list[str | None], Field(min_length=3, max_length=6)]
+    lineup: Annotated[list[_NonEmptyStr | None], Field(min_length=3, max_length=6)]
 
     @model_validator(mode="after")
     def _check_uids_are_distinct(self) -> Self:
@@ -389,7 +389,7 @@ class Attack(_Event):
     slot: _Slot
     target_side: Side
     target_slot: _Slot | None
-    move: str
+    move: _NonEmptyStr
     effectiveness: _Effectiveness
     damage: _Count
     target_hp: _Count

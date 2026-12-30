@@ -1,7 +1,7 @@
 from typing import Any
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from poketower.api.schemas import (
     BenchStack,
@@ -1074,3 +1074,29 @@ def test_run_state_rejects_a_bench_overflow_with_a_free_slot(size: int, capacity
     # Act / Assert
     with pytest.raises(ValidationError, match="BOSS_BENCH_OVERFLOW needs a full bench"):
         RunState.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    ("model", "payload", "location"),
+    [
+        (EnemySlot, {"species_id": "", "is_shiny": False}, ("species_id",)),
+        (LineupUnit, lineup_unit_payload("", "bulbasaur"), ("uid",)),
+        (LineupUnit, lineup_unit_payload("u_01", ""), ("species_id",)),
+        (BenchStack, bench_stack_payload(stack_id=""), ("stack_id",)),
+        (BenchStack, bench_stack_payload(species_id=""), ("species_id",)),
+        (BenchStack, bench_stack_payload(uids=["u_01", ""]), ("uids", 1)),
+        (ShopOffer, shop_offer_payload(species_id=""), ("species_id",)),
+        (RunState, floor_1_payload(defeated_bosses=["onix", ""]), ("defeated_bosses", 1)),
+    ],
+)
+def test_contract_rejects_an_empty_identifier(
+    model: type[BaseModel], payload: dict[str, Any], location: tuple[str | int, ...]
+) -> None:
+    # Act
+    with pytest.raises(ValidationError) as error:
+        model.model_validate(payload)
+
+    # Assert
+    [detail] = error.value.errors()
+    assert detail["loc"] == location
+    assert detail["type"] == "string_too_short"
