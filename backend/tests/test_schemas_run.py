@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from poketower.api.schemas import Modifier
+from poketower.api.schemas import BossReward, Modifier, RewardKind
 from poketower.domain.modifier import STATUS_TYPES, ModifierId
 from poketower.domain.pokemon_type import PokemonType
 
@@ -12,6 +12,10 @@ UNTYPED_MODIFIERS = [
     ModifierId.FREE_REROLL,
     ModifierId.EXTRA_SHOP_OFFER,
 ]
+
+FIRE_STATUS = Modifier(id=ModifierId.TYPE_STATUS, pokemon_type=PokemonType.FIRE)
+FIRE_DAMAGE = Modifier(id=ModifierId.TYPE_DAMAGE, pokemon_type=PokemonType.FIRE)
+EXTRA_COIN = Modifier(id=ModifierId.EXTRA_COIN, pokemon_type=None)
 
 
 @pytest.mark.parametrize("pokemon_type", list(PokemonType))
@@ -66,3 +70,73 @@ def test_modifier_type_must_be_given_even_when_null() -> None:
     [detail] = error.value.errors()
     assert detail["type"] == "missing"
     assert detail["loc"] == ("pokemon_type",)
+
+
+def test_reward_kind_has_exact_values() -> None:
+    # Act
+    values = [kind.value for kind in RewardKind]
+
+    # Assert
+    assert values == ["LIFE", "STATUS", "MODIFIER"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "modifier"),
+    [
+        (RewardKind.LIFE, None),
+        (RewardKind.STATUS, FIRE_STATUS),
+        (RewardKind.MODIFIER, FIRE_DAMAGE),
+        *[
+            (RewardKind.MODIFIER, Modifier(id=modifier_id, pokemon_type=None))
+            for modifier_id in UNTYPED_MODIFIERS
+        ],
+    ],
+)
+def test_boss_reward_accepts_a_modifier_of_its_kind(
+    kind: RewardKind, modifier: Modifier | None
+) -> None:
+    # Act
+    reward = BossReward(index=0, kind=kind, available=True, modifier=modifier)
+
+    # Assert
+    assert reward.modifier == modifier
+
+
+@pytest.mark.parametrize(
+    ("kind", "modifier", "message"),
+    [
+        (RewardKind.LIFE, FIRE_STATUS, "LIFE reward has no modifier"),
+        (RewardKind.LIFE, EXTRA_COIN, "LIFE reward has no modifier"),
+        (RewardKind.STATUS, None, "STATUS reward needs a TYPE_STATUS modifier"),
+        (RewardKind.STATUS, FIRE_DAMAGE, "STATUS reward needs a TYPE_STATUS modifier"),
+        (RewardKind.STATUS, EXTRA_COIN, "STATUS reward needs a TYPE_STATUS modifier"),
+        (RewardKind.MODIFIER, None, "MODIFIER reward needs a generic modifier"),
+        (RewardKind.MODIFIER, FIRE_STATUS, "MODIFIER reward needs a generic modifier"),
+    ],
+)
+def test_boss_reward_rejects_a_modifier_of_another_kind(
+    kind: RewardKind, modifier: Modifier | None, message: str
+) -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match=message):
+        BossReward(index=0, kind=kind, available=True, modifier=modifier)
+
+
+@pytest.mark.parametrize("index", [0, 2])
+def test_boss_reward_accepts_the_limits_of_index(index: int) -> None:
+    # Act
+    reward = BossReward(index=index, kind=RewardKind.LIFE, available=True, modifier=None)
+
+    # Assert
+    assert reward.index == index
+
+
+@pytest.mark.parametrize("index", [-1, 3])
+def test_boss_reward_rejects_an_index_out_of_range(index: int) -> None:
+    # Act
+    with pytest.raises(ValidationError) as error:
+        BossReward(index=index, kind=RewardKind.LIFE, available=True, modifier=None)
+
+    # Assert
+    [detail] = error.value.errors()
+    assert detail["loc"] == ("index",)

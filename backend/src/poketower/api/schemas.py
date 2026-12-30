@@ -1,13 +1,22 @@
 """The models exchanged between the API and the UI."""
 
-from typing import Self
+from enum import StrEnum
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from poketower.domain.modifier import STATUS_TYPES, ModifierId
 from poketower.domain.pokemon_type import PokemonType
 
 _TYPED_MODIFIERS = frozenset({ModifierId.TYPE_DAMAGE, ModifierId.TYPE_STATUS})
+
+
+class RewardKind(StrEnum):
+    """The three kinds of card proposed after a boss."""
+
+    LIFE = "LIFE"
+    STATUS = "STATUS"
+    MODIFIER = "MODIFIER"
 
 
 class _Contract(BaseModel):
@@ -32,4 +41,28 @@ class Modifier(_Contract):
             raise ValueError(f"{self.id} needs a Pokémon type")
         if self.id is ModifierId.TYPE_STATUS and self.pokemon_type not in STATUS_TYPES:
             raise ValueError(f"{self.pokemon_type} has no status effect")
+        return self
+
+
+class BossReward(_Contract):
+    """One of the cards proposed after a boss."""
+
+    index: Annotated[int, Field(ge=0, le=2)]
+    kind: RewardKind
+    available: bool
+    modifier: Modifier | None
+
+    @model_validator(mode="after")
+    def _check_modifier_matches_kind(self) -> Self:
+        modifier_id = self.modifier.id if self.modifier else None
+        match self.kind:
+            case RewardKind.LIFE:
+                if modifier_id is not None:
+                    raise ValueError("a LIFE reward has no modifier")
+            case RewardKind.STATUS:
+                if modifier_id is not ModifierId.TYPE_STATUS:
+                    raise ValueError("a STATUS reward needs a TYPE_STATUS modifier")
+            case RewardKind.MODIFIER:
+                if modifier_id in (None, ModifierId.TYPE_STATUS):
+                    raise ValueError("a MODIFIER reward needs a generic modifier")
         return self
