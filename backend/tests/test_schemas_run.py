@@ -602,3 +602,75 @@ def test_run_state_rejects_a_repeated_uid(changes: dict[str, Any]) -> None:
     # Act / Assert
     with pytest.raises(ValidationError, match="uids must be distinct across lineup and bench"):
         RunState.model_validate(floor_1_payload(**changes))
+
+
+EXTRA_SHOP_OFFER_PAYLOAD = {"id": "EXTRA_SHOP_OFFER", "pokemon_type": None}
+
+
+def offers_with_indexes(*indexes: int) -> list[dict[str, Any]]:
+    """Build one store offer per given index."""
+    return [shop_offer_payload(index=index) for index in indexes]
+
+
+def test_run_state_rejects_two_offers_with_the_same_index() -> None:
+    # Arrange
+    payload = floor_1_payload(shop_offers=offers_with_indexes(0, 1, 1))
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="store offers must have distinct indexes"):
+        RunState.model_validate(payload)
+
+
+def test_run_state_accepts_four_offers_with_the_extra_offer_modifier() -> None:
+    # Arrange
+    payload = floor_1_payload(
+        shop_offers=offers_with_indexes(0, 1, 2, 3), modifiers=[EXTRA_SHOP_OFFER_PAYLOAD]
+    )
+
+    # Act
+    run = RunState.model_validate(payload)
+
+    # Assert
+    assert [offer.index for offer in run.shop_offers] == [0, 1, 2, 3]
+
+
+@pytest.mark.parametrize(
+    ("indexes", "modifiers", "message"),
+    [
+        ((0, 1, 2, 3), [], "at most 3 store offers"),
+        ((0, 1, 2, 3), [{"id": "EXTRA_COIN", "pokemon_type": None}], "at most 3 store offers"),
+        ((0, 1, 2, 3, 3), [], "at most 3 store offers"),
+        ((0, 1, 2, 3, 3), [EXTRA_SHOP_OFFER_PAYLOAD], "at most 4 store offers"),
+    ],
+)
+def test_run_state_rejects_too_many_offers(
+    indexes: tuple[int, ...], modifiers: list[dict[str, Any]], message: str
+) -> None:
+    # Arrange
+    payload = floor_1_payload(shop_offers=offers_with_indexes(*indexes), modifiers=modifiers)
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match=message):
+        RunState.model_validate(payload)
+
+
+def test_run_state_rejects_the_fourth_store_slot_without_the_extra_offer_modifier() -> None:
+    # Arrange
+    payload = floor_1_payload(shop_offers=offers_with_indexes(0, 1, 3))
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="store offer indexes must be below 3"):
+        RunState.model_validate(payload)
+
+
+def test_run_state_accepts_the_fourth_store_slot_with_the_extra_offer_modifier() -> None:
+    # Arrange
+    payload = floor_1_payload(
+        shop_offers=offers_with_indexes(0, 1, 3), modifiers=[EXTRA_SHOP_OFFER_PAYLOAD]
+    )
+
+    # Act
+    run = RunState.model_validate(payload)
+
+    # Assert
+    assert [offer.index for offer in run.shop_offers] == [0, 1, 3]

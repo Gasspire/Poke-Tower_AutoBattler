@@ -200,3 +200,17 @@ class RunState(_Contract):
         if len(set(uids)) != len(uids):
             raise ValueError("uids must be distinct across lineup and bench")
         return self
+
+    @model_validator(mode="after")
+    def _check_shop_offers(self) -> Self:
+        has_extra_offer = any(
+            modifier.id is ModifierId.EXTRA_SHOP_OFFER for modifier in self.modifiers
+        )
+        max_offers = 4 if has_extra_offer else 3
+        if len(self.shop_offers) > max_offers:
+            raise ValueError(f"at most {max_offers} store offers are allowed")
+        if len({offer.index for offer in self.shop_offers}) != len(self.shop_offers):
+            raise ValueError("store offers must have distinct indexes")
+        if any(offer.index >= max_offers for offer in self.shop_offers):
+            raise ValueError(f"store offer indexes must be below {max_offers}")
+        return self
