@@ -107,6 +107,7 @@ damage = power × (Atk / Def) × STAB × effectiveness × k
 - `effectiveness` = product of the multipliers against each of the defender's types (§2.2).
 - `k` = global scaling constant **(tune)**.
 - Run modifiers (§5.3) are applied on top.
+- The final damage is rounded to an integer before it is removed from the HP bar. This includes damage from status effects, so HP are always integers.
 
 ### 3.6 Status effects
 
@@ -207,6 +208,7 @@ The list is provisional: cards may be added or changed.
 ## 6. Open questions
 
 - [ ] After the MVP: switch empty-slot attacks to the nearest occupied enemy slot? (§3.2)
+- [ ] How damage is rounded, and whether a hit with effectiveness above 0 always removes at least 1 HP (§3.5)
 - [ ] Final list of permanent modifiers, with the amounts of extra coins and bench slots (§5.3)
 - [ ] Mew probability on floor 50
 - [ ] Sell price
