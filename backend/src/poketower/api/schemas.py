@@ -22,6 +22,8 @@ _NonEmptyStr = Annotated[str, Field(min_length=1)]
 # The upper limit is the largest integer that JavaScript reads exactly.
 _Seed = Annotated[int, Field(ge=0, le=2**53 - 1)]
 _MAX_LIVES = 3
+_LAST_FLOOR = 50
+_FLOORS_PER_BOSS = 10
 _Lives = Annotated[int, Field(ge=0, le=_MAX_LIVES)]
 _MaxHp = Annotated[int, Field(ge=1)]
 _Slot = Annotated[int, Field(ge=0, le=5)]
@@ -216,7 +218,7 @@ class RunState(_Contract):
     screen: RunScreen
     stage: Annotated[int, Field(ge=1, le=5)]
     seed: _Seed
-    floor: Annotated[int, Field(ge=1, le=50)]
+    floor: Annotated[int, Field(ge=1, le=_LAST_FLOOR)]
     lives: _Lives
     coins: _Count
     win_streak: _Count
@@ -272,6 +274,18 @@ class RunState(_Contract):
         is_run_over = self.screen in (RunScreen.VICTORY, RunScreen.GAME_OVER)
         if self.next_enemy is None and not is_run_over:
             raise ValueError(f"next_enemy is required on {self.screen}")
+        return self
+
+    @model_validator(mode="after")
+    def _check_floor(self) -> Self:
+        if self.screen is RunScreen.VICTORY and self.floor != _LAST_FLOOR:
+            raise ValueError(f"VICTORY is only possible on floor {_LAST_FLOOR}")
+        # Only on LINEUP: which floor the boss screens show is still to be decided.
+        if self.screen is RunScreen.LINEUP and self.next_enemy:
+            is_boss_floor = self.floor % _FLOORS_PER_BOSS == 0
+            expected = EnemyType.BOSS if is_boss_floor else EnemyType.TRAINER
+            if self.next_enemy.type is not expected:
+                raise ValueError(f"floor {self.floor} needs a {expected} enemy")
         return self
 
     @model_validator(mode="after")

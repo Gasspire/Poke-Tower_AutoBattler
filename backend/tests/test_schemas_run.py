@@ -502,7 +502,7 @@ def test_run_state_json_has_exactly_the_contract_fields() -> None:
         ("stage", 5),
         ("seed", 0),
         ("seed", 2**53 - 1),
-        ("floor", 50),
+        ("floor", 49),
         ("lives", 1),
         ("coins", 0),
         ("win_streak", 49),
@@ -702,10 +702,12 @@ def test_run_state_accepts_the_fourth_store_slot_with_the_extra_offer_modifier()
     assert [offer.index for offer in run.shop_offers] == [0, 1, 3]
 
 
-@pytest.mark.parametrize(("screen", "lives"), [("VICTORY", 1), ("GAME_OVER", 0)])
-def test_run_state_accepts_no_next_enemy_when_the_run_is_over(screen: str, lives: int) -> None:
+@pytest.mark.parametrize(("screen", "floor", "lives"), [("VICTORY", 50, 1), ("GAME_OVER", 1, 0)])
+def test_run_state_accepts_no_next_enemy_when_the_run_is_over(
+    screen: str, floor: int, lives: int
+) -> None:
     # Arrange
-    payload = floor_1_payload(screen=screen, lives=lives, next_enemy=None)
+    payload = floor_1_payload(screen=screen, floor=floor, lives=lives, next_enemy=None)
 
     # Act
     run = RunState.model_validate(payload)
@@ -795,12 +797,20 @@ def test_run_state_rejects_no_rewards_on_boss_reward() -> None:
         RunState.model_validate(payload)
 
 
-@pytest.mark.parametrize(("screen", "lives"), [("LINEUP", 3), ("VICTORY", 3), ("GAME_OVER", 0)])
+@pytest.mark.parametrize(
+    ("screen", "floor", "lives"),
+    [("LINEUP", 1, 3), ("VICTORY", 50, 3), ("GAME_OVER", 1, 0)],
+)
 @pytest.mark.parametrize("count", [1, 3])
-def test_run_state_rejects_rewards_on_other_screens(screen: str, lives: int, count: int) -> None:
+def test_run_state_rejects_rewards_on_other_screens(
+    screen: str, floor: int, lives: int, count: int
+) -> None:
     # Arrange
     payload = floor_1_payload(
-        screen=screen, lives=lives, pending_boss_rewards=reward_payloads()[:count]
+        screen=screen,
+        floor=floor,
+        lives=lives,
+        pending_boss_rewards=reward_payloads()[:count],
     )
 
     # Act / Assert
@@ -977,3 +987,36 @@ def test_run_state_rejects_the_damage_card_once_owned() -> None:
     # Act / Assert
     with pytest.raises(ValidationError, match="a reward repeats an owned modifier"):
         RunState.model_validate(payload)
+
+
+BOSS_PAYLOAD = {"type": "BOSS", "slots": [{"species_id": "onix", "is_shiny": False}] * 6}
+
+
+@pytest.mark.parametrize("floor", [10, 20, 30, 40, 50])
+def test_run_state_accepts_a_boss_every_ten_floors(floor: int) -> None:
+    # Act
+    run = RunState.model_validate(floor_1_payload(floor=floor, next_enemy=BOSS_PAYLOAD))
+
+    # Assert
+    assert run.floor == floor
+
+
+@pytest.mark.parametrize("floor", [1, 9, 11, 49])
+def test_run_state_rejects_a_boss_on_a_normal_floor(floor: int) -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match=f"floor {floor} needs a TRAINER enemy"):
+        RunState.model_validate(floor_1_payload(floor=floor, next_enemy=BOSS_PAYLOAD))
+
+
+@pytest.mark.parametrize("floor", [10, 50])
+def test_run_state_rejects_a_trainer_on_a_boss_floor(floor: int) -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match=f"floor {floor} needs a BOSS enemy"):
+        RunState.model_validate(floor_1_payload(floor=floor))
+
+
+@pytest.mark.parametrize("floor", [1, 40, 49])
+def test_run_state_rejects_a_victory_before_the_last_floor(floor: int) -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match="VICTORY is only possible on floor 50"):
+        RunState.model_validate(floor_1_payload(screen="VICTORY", floor=floor, next_enemy=None))
