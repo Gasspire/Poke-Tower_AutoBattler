@@ -11,6 +11,8 @@ from poketower.domain.pokemon_type import PokemonType
 
 _TYPED_MODIFIERS = frozenset({ModifierId.TYPE_DAMAGE, ModifierId.TYPE_STATUS})
 
+_Count = Annotated[int, Field(ge=0)]
+
 
 class RewardKind(StrEnum):
     """The three kinds of card proposed after a boss."""
@@ -98,3 +100,46 @@ class NextEnemy(_Contract):
         if len(species) > 1:
             raise ValueError("a boss has the same species in every slot")
         return self
+
+
+class LineupUnit(_Contract):
+    """One Pokémon of the player's team."""
+
+    uid: str
+    species_id: str
+    is_shiny: bool
+    pending_evolution: bool
+
+
+class BenchStack(_Contract):
+    """Identical copies that share one bench slot."""
+
+    stack_id: str
+    species_id: str
+    is_shiny: bool
+    uids: Annotated[list[str], Field(min_length=1)]
+    pending_evolution: bool
+
+    @model_validator(mode="after")
+    def _check_uids_are_distinct(self) -> Self:
+        if len(set(self.uids)) != len(self.uids):
+            raise ValueError("uids must be distinct")
+        return self
+
+
+class ShopOffer(_Contract):
+    """One Pokémon for sale in the store."""
+
+    index: Annotated[int, Field(ge=0, le=3)]
+    species_id: str
+    cost: Annotated[int, Field(ge=1)]
+    sold: bool
+
+
+class RunStats(_Contract):
+    """The totals of the run, shown when it ends."""
+
+    battles_won: _Count
+    battles_lost: _Count
+    rerolls_used: _Count
+    merges_done: _Count

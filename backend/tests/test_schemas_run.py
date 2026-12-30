@@ -1,7 +1,19 @@
+from typing import Any
+
 import pytest
 from pydantic import ValidationError
 
-from poketower.api.schemas import BossReward, EnemySlot, Modifier, NextEnemy, RewardKind
+from poketower.api.schemas import (
+    BenchStack,
+    BossReward,
+    EnemySlot,
+    LineupUnit,
+    Modifier,
+    NextEnemy,
+    RewardKind,
+    RunStats,
+    ShopOffer,
+)
 from poketower.domain.battle import EnemyType
 from poketower.domain.modifier import STATUS_TYPES, ModifierId
 from poketower.domain.pokemon_type import PokemonType
@@ -226,3 +238,114 @@ def test_trainer_team_accepts_a_single_pokemon() -> None:
 
     # Assert
     assert enemy.slots == slots
+
+
+def bench_stack_payload(**changes: Any) -> dict[str, Any]:
+    """Build a valid bench stack payload, with the given fields changed."""
+    return {
+        "stack_id": "s_01",
+        "species_id": "pidgey",
+        "is_shiny": False,
+        "uids": ["u_01", "u_02"],
+        "pending_evolution": False,
+    } | changes
+
+
+def shop_offer_payload(**changes: Any) -> dict[str, Any]:
+    """Build a valid store offer payload, with the given fields changed."""
+    return {"index": 0, "species_id": "pidgey", "cost": 1, "sold": False} | changes
+
+
+def run_stats_payload(**changes: Any) -> dict[str, Any]:
+    """Build a valid run stats payload, with the given fields changed."""
+    return {"battles_won": 0, "battles_lost": 0, "rerolls_used": 0, "merges_done": 0} | changes
+
+
+def test_lineup_unit_keeps_its_fields() -> None:
+    # Arrange
+    payload = {
+        "uid": "u_01",
+        "species_id": "bulbasaur",
+        "is_shiny": False,
+        "pending_evolution": True,
+    }
+
+    # Act
+    unit = LineupUnit.model_validate(payload)
+
+    # Assert
+    assert unit.model_dump() == payload
+
+
+@pytest.mark.parametrize("uids", [["u_01"], ["u_01", "u_02"]])
+def test_bench_stack_accepts_distinct_uids(uids: list[str]) -> None:
+    # Arrange
+    payload = bench_stack_payload(uids=uids)
+
+    # Act
+    stack = BenchStack.model_validate(payload)
+
+    # Assert
+    assert stack.model_dump() == payload
+
+
+def test_bench_stack_rejects_an_empty_uid_list() -> None:
+    # Act
+    with pytest.raises(ValidationError) as error:
+        BenchStack.model_validate(bench_stack_payload(uids=[]))
+
+    # Assert
+    [detail] = error.value.errors()
+    assert detail["loc"] == ("uids",)
+    assert detail["type"] == "too_short"
+
+
+def test_bench_stack_rejects_a_repeated_uid() -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match="uids must be distinct"):
+        BenchStack.model_validate(bench_stack_payload(uids=["u_01", "u_01"]))
+
+
+@pytest.mark.parametrize("changes", [{"index": 0}, {"index": 3}, {"cost": 1}])
+def test_shop_offer_accepts_the_limits(changes: dict[str, int]) -> None:
+    # Arrange
+    payload = shop_offer_payload(**changes)
+
+    # Act
+    offer = ShopOffer.model_validate(payload)
+
+    # Assert
+    assert offer.model_dump() == payload
+
+
+@pytest.mark.parametrize(("field", "value"), [("index", -1), ("index", 4), ("cost", 0)])
+def test_shop_offer_rejects_a_value_out_of_range(field: str, value: int) -> None:
+    # Act
+    with pytest.raises(ValidationError) as error:
+        ShopOffer.model_validate(shop_offer_payload(**{field: value}))
+
+    # Assert
+    [detail] = error.value.errors()
+    assert detail["loc"] == (field,)
+
+
+def test_run_stats_accept_zero() -> None:
+    # Arrange
+    payload = run_stats_payload()
+
+    # Act
+    stats = RunStats.model_validate(payload)
+
+    # Assert
+    assert stats.model_dump() == payload
+
+
+@pytest.mark.parametrize("field", ["battles_won", "battles_lost", "rerolls_used", "merges_done"])
+def test_run_stats_reject_a_negative_count(field: str) -> None:
+    # Act
+    with pytest.raises(ValidationError) as error:
+        RunStats.model_validate(run_stats_payload(**{field: -1}))
+
+    # Assert
+    [detail] = error.value.errors()
+    assert detail["loc"] == (field,)
