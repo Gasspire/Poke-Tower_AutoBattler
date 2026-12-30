@@ -13,11 +13,13 @@ Goal: one `HANDOVER.md`, ready to paste as the pull request description.
 2. Compare plan and diff: what was planned but is missing, what is there but
    was not planned.
 3. Write `.agents/plans/<task>/HANDOVER.md` in English, under 400 words:
+   - **Title**: first line, the pull request title in Conventional Commits
+     format (`conventional-commits` skill). It sums up the whole change;
+     never use the branch name
    - **What and why**: 2-3 lines
    - **Decisions**: what was chosen, what changed from the plan, and why
    - **Review guide**: the files that need judgment, the rest is mechanical
    - **Known gaps**: at most 3, omit if none
-   - **AI usage**: what the agent did and what the developers checked
 4. Never invent a reason. If no source gives it, ask the user or flag it.
 5. Do not link files in `.agents/plans/`: the reviewer cannot open them.
 6. Show the text and **stop**. The user opens the pull request.
