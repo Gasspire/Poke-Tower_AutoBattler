@@ -79,11 +79,14 @@ All floor-40 bosses are Flying: the final exam rewards teams built around Electr
 After beating a boss:
 
 1. **The boss always joins the player's bench**, with the stats of its tier (not its battle stats).
-   If the bench is full, the player releases one Pokémon to make room.
-2. The player also picks **1 of 3**:
+   If the bench is full, the player sells a Pokémon for the normal refund to make room.
+2. The game also proposes **3 cards** and the player picks **1**:
    - **+1 life** — not selectable when the player already has 3 lives;
-   - **a status effect for one type**, e.g. "Fire Pokémon now have an X% chance to burn";
-   - **a generic modifier**, e.g. +1 bench slot, cheaper store.
+   - **a status effect for a random type**, e.g. "Fire Pokémon now have an X% chance to burn";
+   - **a random generic modifier**, e.g. +1 bench slot, cheaper rerolls.
+
+A card that was chosen never comes back during the run, except +1 life. A card that was shown but not
+chosen can appear again.
 
 Modifiers last for the rest of the run. Full list in [../game-rules.md](../game-rules.md) §5.3.
 
