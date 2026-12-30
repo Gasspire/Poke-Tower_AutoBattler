@@ -11,6 +11,8 @@ from poketower.api.schemas import (
     Modifier,
     NextEnemy,
     RewardKind,
+    RunScreen,
+    RunState,
     RunStats,
     ShopOffer,
 )
@@ -345,6 +347,195 @@ def test_run_stats_reject_a_negative_count(field: str) -> None:
     # Act
     with pytest.raises(ValidationError) as error:
         RunStats.model_validate(run_stats_payload(**{field: -1}))
+
+    # Assert
+    [detail] = error.value.errors()
+    assert detail["loc"] == (field,)
+
+
+def lineup_unit_payload(uid: str, species_id: str) -> dict[str, Any]:
+    """Build a valid lineup unit payload."""
+    return {
+        "uid": uid,
+        "species_id": species_id,
+        "is_shiny": False,
+        "pending_evolution": False,
+    }
+
+
+def trainer_payload(*species_ids: str) -> dict[str, Any]:
+    """Build a valid trainer payload, with the slots after the given species left empty."""
+    slots: list[dict[str, Any] | None] = [
+        {"species_id": species_id, "is_shiny": False} for species_id in species_ids
+    ]
+    return {"type": "TRAINER", "slots": slots + [None] * (6 - len(slots))}
+
+
+def floor_1_payload(**changes: Any) -> dict[str, Any]:
+    """Build the payload of a run that has just started, with the given fields changed."""
+    return {
+        "id": "run_01",
+        "trainer_name": "Red",
+        "screen": "LINEUP",
+        "stage": 1,
+        "seed": 42,
+        "floor": 1,
+        "lives": 3,
+        "coins": 2,
+        "win_streak": 0,
+        "max_tier": 2,
+        "active_lineup_slots": 3,
+        "bench_capacity": 4,
+        "lineup": [lineup_unit_payload("u_01", "bulbasaur"), None, None],
+        "bench": [],
+        "modifiers": [],
+        "shop_offers": [
+            shop_offer_payload(index=0, species_id="pidgey"),
+            shop_offer_payload(index=1, species_id="rattata"),
+            shop_offer_payload(index=2, species_id="gastly"),
+        ],
+        "reroll_cost": 2,
+        "shop_locked": False,
+        "next_enemy": trainer_payload("rattata", "pidgey"),
+        "defeated_bosses": [],
+        "pending_boss_rewards": [],
+        "stats": run_stats_payload(),
+    } | changes
+
+
+def floor_12_payload(**changes: Any) -> dict[str, Any]:
+    """Build the payload of a run in its second phase, with the given fields changed."""
+    return (
+        floor_1_payload(
+            stage=2,
+            floor=12,
+            lives=2,
+            coins=5,
+            win_streak=3,
+            max_tier=3,
+            active_lineup_slots=4,
+            lineup=[
+                lineup_unit_payload("u_01", "ivysaur"),
+                lineup_unit_payload("u_02", "onix"),
+                None,
+                lineup_unit_payload("u_03", "vulpix"),
+            ],
+            bench=[bench_stack_payload(uids=["u_04", "u_05"])],
+            modifiers=[{"id": "TYPE_STATUS", "pokemon_type": "Fire"}],
+            next_enemy=trainer_payload("zubat", "geodude", "machop"),
+            defeated_bosses=["onix"],
+            stats=run_stats_payload(battles_won=11, battles_lost=1, rerolls_used=4, merges_done=2),
+        )
+        | changes
+    )
+
+
+def test_run_screen_has_exact_values() -> None:
+    # Act
+    values = [screen.value for screen in RunScreen]
+
+    # Assert
+    assert values == ["LINEUP", "BOSS_BENCH_OVERFLOW", "BOSS_REWARD", "VICTORY", "GAME_OVER"]
+
+
+@pytest.mark.parametrize(
+    "payload", [floor_1_payload(), floor_12_payload()], ids=["floor-1", "floor-12"]
+)
+def test_run_state_survives_a_json_round_trip(payload: dict[str, Any]) -> None:
+    # Arrange
+    run = RunState.model_validate(payload)
+
+    # Act
+    read_back = RunState.model_validate_json(run.model_dump_json())
+
+    # Assert
+    assert read_back == run
+    assert run.model_dump(mode="json") == payload
+
+
+def test_run_state_json_has_exactly_the_contract_fields() -> None:
+    # Arrange
+    expected = {
+        "id",
+        "trainer_name",
+        "screen",
+        "stage",
+        "seed",
+        "floor",
+        "lives",
+        "coins",
+        "win_streak",
+        "max_tier",
+        "active_lineup_slots",
+        "bench_capacity",
+        "lineup",
+        "bench",
+        "modifiers",
+        "shop_offers",
+        "reroll_cost",
+        "shop_locked",
+        "next_enemy",
+        "defeated_bosses",
+        "pending_boss_rewards",
+        "stats",
+    }
+
+    # Act
+    fields = RunState.model_validate(floor_1_payload()).model_dump(mode="json").keys()
+
+    # Assert
+    assert fields == expected
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("stage", 5),
+        ("seed", 0),
+        ("seed", 2**53 - 1),
+        ("floor", 50),
+        ("lives", 1),
+        ("coins", 0),
+        ("win_streak", 49),
+        ("max_tier", 5),
+        ("reroll_cost", 0),
+    ],
+)
+def test_run_state_accepts_the_limits(field: str, value: int) -> None:
+    # Act
+    run = RunState.model_validate(floor_1_payload(**{field: value}))
+
+    # Assert
+    assert getattr(run, field) == value
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("id", ""),
+        ("trainer_name", ""),
+        ("stage", 0),
+        ("stage", 6),
+        ("seed", -1),
+        ("seed", 2**53),
+        ("floor", 0),
+        ("floor", 51),
+        ("lives", -1),
+        ("lives", 4),
+        ("coins", -1),
+        ("win_streak", -1),
+        ("max_tier", 1),
+        ("max_tier", 6),
+        ("active_lineup_slots", 2),
+        ("active_lineup_slots", 7),
+        ("bench_capacity", 3),
+        ("reroll_cost", -1),
+    ],
+)
+def test_run_state_rejects_a_value_out_of_range(field: str, value: int | str) -> None:
+    # Act
+    with pytest.raises(ValidationError) as error:
+        RunState.model_validate(floor_1_payload(**{field: value}))
 
     # Assert
     [detail] = error.value.errors()

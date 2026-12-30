@@ -12,6 +12,20 @@ from poketower.domain.pokemon_type import PokemonType
 _TYPED_MODIFIERS = frozenset({ModifierId.TYPE_DAMAGE, ModifierId.TYPE_STATUS})
 
 _Count = Annotated[int, Field(ge=0)]
+_NonEmptyStr = Annotated[str, Field(min_length=1)]
+# The upper limit is the largest integer that JavaScript reads exactly.
+_Seed = Annotated[int, Field(ge=0, le=2**53 - 1)]
+_Lives = Annotated[int, Field(ge=0, le=3)]
+
+
+class RunScreen(StrEnum):
+    """The screen the player is on."""
+
+    LINEUP = "LINEUP"
+    BOSS_BENCH_OVERFLOW = "BOSS_BENCH_OVERFLOW"
+    BOSS_REWARD = "BOSS_REWARD"
+    VICTORY = "VICTORY"
+    GAME_OVER = "GAME_OVER"
 
 
 class RewardKind(StrEnum):
@@ -143,3 +157,30 @@ class RunStats(_Contract):
     battles_lost: _Count
     rerolls_used: _Count
     merges_done: _Count
+
+
+class RunState(_Contract):
+    """What the player may see of a run. The engine keeps its own full state."""
+
+    id: _NonEmptyStr
+    trainer_name: _NonEmptyStr
+    screen: RunScreen
+    stage: Annotated[int, Field(ge=1, le=5)]
+    seed: _Seed
+    floor: Annotated[int, Field(ge=1, le=50)]
+    lives: _Lives
+    coins: _Count
+    win_streak: _Count
+    max_tier: Annotated[int, Field(ge=2, le=5)]
+    active_lineup_slots: Annotated[int, Field(ge=3, le=6)]
+    bench_capacity: Annotated[int, Field(ge=4)]
+    lineup: list[LineupUnit | None]
+    bench: list[BenchStack]
+    modifiers: list[Modifier]
+    shop_offers: list[ShopOffer]
+    reroll_cost: _Count
+    shop_locked: bool
+    next_enemy: NextEnemy | None
+    defeated_bosses: list[str]
+    pending_boss_rewards: list[BossReward]
+    stats: RunStats
