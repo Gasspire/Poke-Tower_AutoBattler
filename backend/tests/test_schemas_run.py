@@ -540,3 +540,65 @@ def test_run_state_rejects_a_value_out_of_range(field: str, value: int | str) ->
     # Assert
     [detail] = error.value.errors()
     assert detail["loc"] == (field,)
+
+
+@pytest.mark.parametrize("size", [2, 4])
+def test_run_state_rejects_a_lineup_that_does_not_match_the_active_slots(size: int) -> None:
+    # Arrange
+    payload = floor_1_payload(active_lineup_slots=3, lineup=[None] * size)
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="lineup must have one entry per active slot"):
+        RunState.model_validate(payload)
+
+
+def bench_of(size: int) -> list[dict[str, Any]]:
+    """Build a bench with the given number of single-copy stacks."""
+    return [bench_stack_payload(stack_id=f"s_{n}", uids=[f"b_{n}"]) for n in range(size)]
+
+
+@pytest.mark.parametrize("capacity", [4, 5])
+def test_run_state_accepts_a_full_bench(capacity: int) -> None:
+    # Arrange
+    payload = floor_1_payload(bench_capacity=capacity, bench=bench_of(capacity))
+
+    # Act
+    run = RunState.model_validate(payload)
+
+    # Assert
+    assert len(run.bench) == capacity
+
+
+def test_run_state_rejects_more_stacks_than_the_bench_capacity() -> None:
+    # Arrange
+    payload = floor_1_payload(bench_capacity=4, bench=bench_of(5))
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="bench has more stacks than its capacity"):
+        RunState.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {
+            "lineup": [
+                lineup_unit_payload("u_01", "bulbasaur"),
+                lineup_unit_payload("u_01", "pidgey"),
+                None,
+            ]
+        },
+        {"bench": [bench_stack_payload(uids=["u_01"])]},
+        {
+            "bench": [
+                bench_stack_payload(stack_id="s_01", uids=["u_02"]),
+                bench_stack_payload(stack_id="s_02", uids=["u_02"]),
+            ]
+        },
+    ],
+    ids=["within-lineup", "lineup-and-bench", "two-stacks"],
+)
+def test_run_state_rejects_a_repeated_uid(changes: dict[str, Any]) -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match="uids must be distinct across lineup and bench"):
+        RunState.model_validate(floor_1_payload(**changes))

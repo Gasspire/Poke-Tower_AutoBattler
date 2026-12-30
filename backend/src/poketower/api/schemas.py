@@ -184,3 +184,19 @@ class RunState(_Contract):
     defeated_bosses: list[str]
     pending_boss_rewards: list[BossReward]
     stats: RunStats
+
+    @model_validator(mode="after")
+    def _check_team_sizes(self) -> Self:
+        if len(self.lineup) != self.active_lineup_slots:
+            raise ValueError("lineup must have one entry per active slot")
+        if len(self.bench) > self.bench_capacity:
+            raise ValueError("bench has more stacks than its capacity")
+        return self
+
+    @model_validator(mode="after")
+    def _check_uids_are_distinct(self) -> Self:
+        uids = [unit.uid for unit in self.lineup if unit]
+        uids += [uid for stack in self.bench for uid in stack.uids]
+        if len(set(uids)) != len(uids):
+            raise ValueError("uids must be distinct across lineup and bench")
+        return self
