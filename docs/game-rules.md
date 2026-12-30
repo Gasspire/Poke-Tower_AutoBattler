@@ -72,6 +72,7 @@ The player sees the enemy team, including which Pokémon sits in which slot, and
 ### 3.2 Structure
 
 - Slot *n* fights enemy slot *n* (1 vs 1, 2 vs 2 … 6 vs 6).
+- An enemy team can have empty slots, but always has at least one Pokémon.
 - All six pairs fight **at the same time** on a shared tick clock. There are no alternating turns.
 - Each side has a **shared team HP bar**. Every hit reduces the bar of the side that was hit. Individual Pokémon are never knocked out.
 - The battle ends when one bar reaches 0. That side loses.
