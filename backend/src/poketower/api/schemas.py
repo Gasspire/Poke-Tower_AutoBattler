@@ -23,6 +23,7 @@ _NonEmptyStr = Annotated[str, Field(min_length=1)]
 _Seed = Annotated[int, Field(ge=0, le=2**53 - 1)]
 _MAX_LIVES = 3
 _Lives = Annotated[int, Field(ge=0, le=_MAX_LIVES)]
+_MaxHp = Annotated[int, Field(ge=1)]
 _Slot = Annotated[int, Field(ge=0, le=5)]
 
 
@@ -408,10 +409,10 @@ class BattleResult(_Contract):
 
     winner: BattleWinner
     ticks: _Count
-    player_hp: int
-    player_max_hp: int
-    enemy_hp: int
-    enemy_max_hp: int
+    player_hp: _Count
+    player_max_hp: _MaxHp
+    enemy_hp: _Count
+    enemy_max_hp: _MaxHp
     events: Annotated[list[BattleEvent], Field(min_length=1)]
 
     @model_validator(mode="after")
@@ -427,4 +428,23 @@ class BattleResult(_Contract):
             raise ValueError("BattleEnd must match the winner")
         if last.tick != self.ticks:
             raise ValueError("BattleEnd must match the ticks")
+        return self
+
+    @model_validator(mode="after")
+    def _check_hp_within_maximum(self) -> Self:
+        if self.player_hp > self.player_max_hp or self.enemy_hp > self.enemy_max_hp:
+            raise ValueError("remaining HP must not exceed the maximum")
+        return self
+
+    @model_validator(mode="after")
+    def _check_winner_matches_empty_bar(self) -> Self:
+        if self.enemy_hp == 0:
+            # The player also wins when both bars reach 0 on the same tick.
+            expected = BattleWinner.PLAYER
+        elif self.player_hp == 0:
+            expected = BattleWinner.ENEMY
+        else:
+            return self
+        if self.winner is not expected:
+            raise ValueError(f"the winner must be {expected}")
         return self

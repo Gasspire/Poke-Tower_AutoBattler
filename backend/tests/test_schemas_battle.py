@@ -309,3 +309,74 @@ def test_battle_result_schema_declares_the_event_discriminator() -> None:
         "BattleEnd",
     }
     assert all("type" in schema["$defs"][name]["required"] for name in discriminator["mapping"])
+
+
+def finished_battle_payload(winner: str, player_hp: int, enemy_hp: int) -> dict[str, Any]:
+    """Build a battle with the given winner and remaining HP, out of 100 for both sides."""
+    return battle_result_payload(
+        winner=winner,
+        player_hp=player_hp,
+        enemy_hp=enemy_hp,
+        events=[battle_end_payload(winner=winner)],
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("player_hp", -1), ("enemy_hp", -1), ("player_max_hp", 0), ("enemy_max_hp", 0)],
+)
+def test_battle_result_rejects_hp_out_of_range(field: str, value: int) -> None:
+    # Act
+    with pytest.raises(ValidationError) as error:
+        BattleResult.model_validate(battle_result_payload(**{field: value}))
+
+    # Assert
+    [detail] = error.value.errors()
+    assert detail["loc"] == (field,)
+
+
+@pytest.mark.parametrize(("player_hp", "enemy_hp"), [(101, 50), (50, 101)])
+def test_battle_result_rejects_hp_above_the_maximum(player_hp: int, enemy_hp: int) -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match="remaining HP must not exceed the maximum"):
+        BattleResult.model_validate(finished_battle_payload("PLAYER", player_hp, enemy_hp))
+
+
+@pytest.mark.parametrize(
+    ("winner", "player_hp", "enemy_hp"),
+    [
+        ("PLAYER", 100, 0),
+        ("PLAYER", 0, 0),
+        ("ENEMY", 0, 100),
+        ("PLAYER", 60, 40),
+        ("ENEMY", 40, 60),
+        ("DRAW", 50, 50),
+    ],
+)
+def test_battle_result_accepts_a_winner_that_matches_the_bars(
+    winner: str, player_hp: int, enemy_hp: int
+) -> None:
+    # Act
+    result = BattleResult.model_validate(finished_battle_payload(winner, player_hp, enemy_hp))
+
+    # Assert
+    assert result.winner == winner
+
+
+@pytest.mark.parametrize(
+    ("winner", "player_hp", "enemy_hp", "expected"),
+    [
+        ("ENEMY", 40, 0, "PLAYER"),
+        ("DRAW", 40, 0, "PLAYER"),
+        ("ENEMY", 0, 0, "PLAYER"),
+        ("DRAW", 0, 0, "PLAYER"),
+        ("PLAYER", 0, 40, "ENEMY"),
+        ("DRAW", 0, 40, "ENEMY"),
+    ],
+)
+def test_battle_result_rejects_a_winner_that_does_not_match_an_empty_bar(
+    winner: str, player_hp: int, enemy_hp: int, expected: str
+) -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match=f"the winner must be {expected}"):
+        BattleResult.model_validate(finished_battle_payload(winner, player_hp, enemy_hp))
