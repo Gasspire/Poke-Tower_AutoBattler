@@ -381,6 +381,12 @@ class Attack(_Event):
     damage: _Count
     target_hp: _Count
 
+    @model_validator(mode="after")
+    def _check_no_effect_deals_no_damage(self) -> Self:
+        if self.effectiveness == 0 and self.damage > 0:
+            raise ValueError("an attack with effectiveness 0 deals no damage")
+        return self
+
 
 class StatusApplied(_Event):
     """A Pokémon gets a status effect. The duration is null when not known in advance."""
@@ -470,6 +476,22 @@ class BattleResult(_Contract):
             expected = BattleWinner.DRAW
         if self.winner is not expected:
             raise ValueError(f"the winner must be {expected}")
+        return self
+
+    @model_validator(mode="after")
+    def _check_events_match_the_bars(self) -> Self:
+        bars = {Side.PLAYER: self.player_max_hp, Side.ENEMY: self.enemy_max_hp}
+        for event in self.events:
+            if not isinstance(event, Attack | DotTick):
+                continue
+            side = event.target_side if isinstance(event, Attack) else event.side
+            bars[side] = max(0, bars[side] - event.damage)
+            if event.target_hp != bars[side]:
+                raise ValueError(f"target_hp must be {bars[side]} at tick {event.tick}")
+            if bars[side] == 0 and event.tick != self.ticks:
+                raise ValueError("the battle must end when a bar reaches 0")
+        if bars != {Side.PLAYER: self.player_hp, Side.ENEMY: self.enemy_hp}:
+            raise ValueError("remaining HP must match the events")
         return self
 
 

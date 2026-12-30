@@ -109,10 +109,16 @@ def test_unknown_event_type_is_rejected() -> None:
 @pytest.mark.parametrize("effectiveness", [0, 0.25, 0.5, 1, 2, 4])
 def test_attack_accepts_every_effectiveness_of_the_game(effectiveness: float) -> None:
     # Act
-    event = Attack.model_validate(attack_payload(effectiveness=effectiveness))
+    event = Attack.model_validate(attack_payload(effectiveness=effectiveness, damage=0))
 
     # Assert
     assert event.effectiveness == effectiveness
+
+
+def test_attack_without_effect_rejects_damage() -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match="an attack with effectiveness 0 deals no damage"):
+        Attack.model_validate(attack_payload(effectiveness=0, damage=5))
 
 
 def test_effectiveness_values_appear_in_the_json_schema() -> None:
@@ -203,7 +209,7 @@ def test_event_rejects_an_invalid_value(
 
 
 def battle_result_payload(**changes: Any) -> dict[str, Any]:
-    """Build a won battle with one event of each type, with the given fields changed."""
+    """Build a won battle with every type of event, with the given fields changed."""
     return {
         "winner": "PLAYER",
         "ticks": 20,
@@ -216,6 +222,8 @@ def battle_result_payload(**changes: Any) -> dict[str, Any]:
             status_applied_payload(tick=8),
             dot_tick_payload(tick=10),
             skipped_turn_payload(tick=12),
+            attack_payload(tick=14, side="ENEMY", target_side="PLAYER", damage=60, target_hp=40),
+            attack_payload(tick=20, damage=65, target_hp=0),
             battle_end_payload(tick=20),
         ],
     } | changes
@@ -237,13 +245,20 @@ def test_battle_result_survives_a_json_round_trip() -> None:
         StatusApplied,
         DotTick,
         SkippedTurn,
+        Attack,
+        Attack,
         BattleEnd,
     ]
 
 
 def test_battle_result_accepts_only_the_final_event() -> None:
+    # Arrange
+    payload = battle_result_payload(
+        winner="DRAW", player_hp=100, enemy_hp=100, events=[battle_end_payload(winner="DRAW")]
+    )
+
     # Act
-    result = BattleResult.model_validate(battle_result_payload(events=[battle_end_payload()]))
+    result = BattleResult.model_validate(payload)
 
     # Assert
     assert len(result.events) == 1
@@ -312,13 +327,28 @@ def test_battle_result_schema_declares_the_event_discriminator() -> None:
     assert all("type" in schema["$defs"][name]["required"] for name in discriminator["mapping"])
 
 
-def finished_battle_payload(winner: str, player_hp: int, enemy_hp: int) -> dict[str, Any]:
-    """Build a battle with the given winner and remaining HP, out of 100 for both sides."""
+def finished_battle_payload(
+    winner: str, player_hp: int, enemy_hp: int, enemy_max_hp: int = 100
+) -> dict[str, Any]:
+    """Build a battle where one hit per side, on the last tick, leaves the given HP."""
+    player_damage = max(0, 100 - player_hp)
+    enemy_damage = max(0, enemy_max_hp - enemy_hp)
     return battle_result_payload(
         winner=winner,
         player_hp=player_hp,
         enemy_hp=enemy_hp,
-        events=[battle_end_payload(winner=winner)],
+        enemy_max_hp=enemy_max_hp,
+        events=[
+            attack_payload(tick=20, damage=enemy_damage, target_hp=enemy_hp),
+            attack_payload(
+                tick=20,
+                side="ENEMY",
+                target_side="PLAYER",
+                damage=player_damage,
+                target_hp=player_hp,
+            ),
+            battle_end_payload(winner=winner),
+        ],
     )
 
 
@@ -410,14 +440,80 @@ def test_battle_result_compares_percentages_and_not_hp(
     player_hp: int, enemy_hp: int, expected: str
 ) -> None:
     # Arrange
-    payload = finished_battle_payload(expected, player_hp, enemy_hp)
-    payload["enemy_max_hp"] = 200
+    payload = finished_battle_payload(expected, player_hp, enemy_hp, enemy_max_hp=200)
 
     # Act
     result = BattleResult.model_validate(payload)
 
     # Assert
     assert result.winner == expected
+
+
+def test_battle_result_accepts_a_hit_stronger_than_the_remaining_hp() -> None:
+    # Arrange
+    payload = finished_battle_payload("PLAYER", 40, 0)
+    payload["events"][0]["damage"] = 130
+
+    # Act
+    result = BattleResult.model_validate(payload)
+
+    # Assert
+    assert result.enemy_hp == 0
+
+
+def test_battle_result_accepts_a_confused_hit_on_its_own_bar() -> None:
+    # Arrange
+    payload = finished_battle_payload("PLAYER", 40, 0)
+    payload["events"][1] |= {"side": "PLAYER", "target_slot": None}
+
+    # Act
+    result = BattleResult.model_validate(payload)
+
+    # Assert
+    assert result.player_hp == 40
+
+
+@pytest.mark.parametrize(
+    "events",
+    [
+        [attack_payload(damage=30, target_hp=95)],
+        [attack_payload(damage=30, target_hp=999)],
+        [attack_payload(), dot_tick_payload(damage=5, target_hp=70)],
+    ],
+    ids=["attack", "above-maximum", "dot"],
+)
+def test_battle_result_rejects_a_hit_that_leaves_the_wrong_hp(
+    events: list[dict[str, Any]],
+) -> None:
+    # Arrange
+    payload = battle_result_payload(events=[*events, battle_end_payload()])
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="target_hp must be"):
+        BattleResult.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"player_hp": 41}, {"enemy_hp": 1}],
+)
+def test_battle_result_rejects_remaining_hp_that_differ_from_the_events(
+    changes: dict[str, int],
+) -> None:
+    # Act / Assert
+    with pytest.raises(ValidationError, match="remaining HP must match the events"):
+        BattleResult.model_validate(battle_result_payload(**changes))
+
+
+def test_battle_result_rejects_a_battle_that_continues_after_an_empty_bar() -> None:
+    # Arrange
+    payload = finished_battle_payload("PLAYER", 40, 0)
+    payload["ticks"] = 21
+    payload["events"][-1]["tick"] = 21
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="the battle must end when a bar reaches 0"):
+        BattleResult.model_validate(payload)
 
 
 BATTLES = {
