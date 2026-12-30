@@ -562,8 +562,12 @@ def test_run_state_rejects_a_lineup_that_does_not_match_the_active_slots(size: i
 
 
 def bench_of(size: int) -> list[dict[str, Any]]:
-    """Build a bench with the given number of single-copy stacks."""
-    return [bench_stack_payload(stack_id=f"s_{n}", uids=[f"b_{n}"]) for n in range(size)]
+    """Build a bench with the given number of single-copy stacks, each of a different species."""
+    species = ["pidgey", "rattata", "gastly", "machop", "zubat", "seel", "vulpix"]
+    return [
+        bench_stack_payload(stack_id=f"s_{n}", species_id=species[n], uids=[f"b_{n}"])
+        for n in range(size)
+    ]
 
 
 @pytest.mark.parametrize("capacity", [4, 5])
@@ -601,7 +605,7 @@ def test_run_state_rejects_more_stacks_than_the_bench_capacity() -> None:
         {
             "bench": [
                 bench_stack_payload(stack_id="s_01", uids=["u_02"]),
-                bench_stack_payload(stack_id="s_02", uids=["u_02"]),
+                bench_stack_payload(stack_id="s_02", species_id="rattata", uids=["u_02"]),
             ]
         },
     ],
@@ -768,7 +772,9 @@ def reward_payloads() -> list[dict[str, Any]]:
 @pytest.mark.parametrize("screen", ["BOSS_REWARD", "BOSS_BENCH_OVERFLOW"])
 def test_run_state_accepts_a_full_reward_set_after_a_boss(screen: str) -> None:
     # Arrange
-    payload = floor_1_payload(screen=screen, pending_boss_rewards=reward_payloads())
+    payload = floor_1_payload(
+        screen=screen, bench=bench_of(4), pending_boss_rewards=reward_payloads()
+    )
 
     # Act
     run = RunState.model_validate(payload)
@@ -779,7 +785,9 @@ def test_run_state_accepts_a_full_reward_set_after_a_boss(screen: str) -> None:
 
 def test_run_state_accepts_no_rewards_on_bench_overflow() -> None:
     # Arrange
-    payload = floor_1_payload(screen="BOSS_BENCH_OVERFLOW", pending_boss_rewards=[])
+    payload = floor_1_payload(
+        screen="BOSS_BENCH_OVERFLOW", bench=bench_of(4), pending_boss_rewards=[]
+    )
 
     # Act
     run = RunState.model_validate(payload)
@@ -839,7 +847,7 @@ def test_run_state_rejects_an_incomplete_reward_set(
     screen: str, rewards: list[dict[str, Any]], message: str
 ) -> None:
     # Arrange
-    payload = floor_1_payload(screen=screen, pending_boss_rewards=rewards)
+    payload = floor_1_payload(screen=screen, bench=bench_of(4), pending_boss_rewards=rewards)
 
     # Act / Assert
     with pytest.raises(ValidationError, match=message):
@@ -1020,3 +1028,49 @@ def test_run_state_rejects_a_victory_before_the_last_floor(floor: int) -> None:
     # Act / Assert
     with pytest.raises(ValidationError, match="VICTORY is only possible on floor 50"):
         RunState.model_validate(floor_1_payload(screen="VICTORY", floor=floor, next_enemy=None))
+
+
+def test_run_state_rejects_two_stacks_with_the_same_id() -> None:
+    # Arrange
+    first, second = bench_of(2)
+    second["stack_id"] = first["stack_id"]
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="stack ids must be distinct"):
+        RunState.model_validate(floor_1_payload(bench=[first, second]))
+
+
+def test_run_state_rejects_identical_copies_in_two_stacks() -> None:
+    # Arrange
+    first, second = bench_of(2)
+    second["species_id"] = first["species_id"]
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="identical copies must share one bench stack"):
+        RunState.model_validate(floor_1_payload(bench=[first, second]))
+
+
+@pytest.mark.parametrize("first_is_shiny", [False, True])
+def test_run_state_accepts_a_shiny_stack_next_to_the_same_species(first_is_shiny: bool) -> None:
+    # Arrange
+    first, second = bench_of(2)
+    first["is_shiny"] = first_is_shiny
+    second |= {"species_id": first["species_id"], "is_shiny": True}
+
+    # Act
+    run = RunState.model_validate(floor_1_payload(bench=[first, second]))
+
+    # Assert
+    assert len(run.bench) == 2
+
+
+@pytest.mark.parametrize(("size", "capacity"), [(0, 4), (3, 4), (4, 5)])
+def test_run_state_rejects_a_bench_overflow_with_a_free_slot(size: int, capacity: int) -> None:
+    # Arrange
+    payload = floor_1_payload(
+        screen="BOSS_BENCH_OVERFLOW", bench=bench_of(size), bench_capacity=capacity
+    )
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match="BOSS_BENCH_OVERFLOW needs a full bench"):
+        RunState.model_validate(payload)

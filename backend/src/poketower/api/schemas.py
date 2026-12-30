@@ -253,6 +253,16 @@ class RunState(_Contract):
         return self
 
     @model_validator(mode="after")
+    def _check_bench_stacks(self) -> Self:
+        if len({stack.stack_id for stack in self.bench}) != len(self.bench):
+            raise ValueError("stack ids must be distinct")
+        # Shiny copies never merge again, so they do not have to share a stack.
+        mergeable = [stack.species_id for stack in self.bench if not stack.is_shiny]
+        if len(set(mergeable)) != len(mergeable):
+            raise ValueError("identical copies must share one bench stack")
+        return self
+
+    @model_validator(mode="after")
     def _check_shop_offers(self) -> Self:
         has_extra_offer = any(
             modifier.id is ModifierId.EXTRA_SHOP_OFFER for modifier in self.modifiers
@@ -274,6 +284,9 @@ class RunState(_Contract):
         is_run_over = self.screen in (RunScreen.VICTORY, RunScreen.GAME_OVER)
         if self.next_enemy is None and not is_run_over:
             raise ValueError(f"next_enemy is required on {self.screen}")
+        has_free_slot = len(self.bench) < self.bench_capacity
+        if self.screen is RunScreen.BOSS_BENCH_OVERFLOW and has_free_slot:
+            raise ValueError("BOSS_BENCH_OVERFLOW needs a full bench")
         return self
 
     @model_validator(mode="after")
