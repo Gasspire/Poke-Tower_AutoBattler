@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { StarterSpeciesId } from '../api/mock'
+import { PokemonSprite } from '../components/PokemonSprite'
 
 interface StarterOption {
   id: StarterSpeciesId
@@ -71,7 +72,10 @@ export function StartScreen({ onStartNewRun, onContinueRun }: StartScreenProps) 
                 aria-pressed={selectedStarter === starter.id}
                 onClick={() => setSelectedStarter(starter.id)}
               >
-                {starter.name} ({starter.types})
+                <PokemonSprite speciesId={starter.id} boxSize={48} decorative />
+                <span>
+                  {starter.name} ({starter.types})
+                </span>
               </button>
             ))}
           </fieldset>
