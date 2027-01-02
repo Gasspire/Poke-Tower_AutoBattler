@@ -1,4 +1,5 @@
 import type { RunState } from '../api/types'
+import { PokemonSprite } from '../components/PokemonSprite'
 
 interface LineupAndStoreScreenProps {
   run: RunState
@@ -41,7 +42,29 @@ export function LineupAndStoreScreen({
         <ul>
           {run.lineup.map((unit, index) => (
             <li key={unit ? unit.uid : `empty-${index}`}>
+              {unit && (
+                <PokemonSprite
+                  speciesId={unit.species_id}
+                  isShiny={unit.is_shiny}
+                  facing="right"
+                  boxSize={48}
+                />
+              )}{' '}
               Slot {index + 1}: {unit ? unit.species_id : 'Empty'}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section>
+        <h2>Next Enemy ({run.next_enemy.type})</h2>
+        <ul>
+          {run.next_enemy.slots.map((enemySpeciesId, index) => (
+            <li key={enemySpeciesId ? `${enemySpeciesId}-${index}` : `enemy-empty-${index}`}>
+              {enemySpeciesId && (
+                <PokemonSprite speciesId={enemySpeciesId} facing="left" boxSize={48} />
+              )}{' '}
+              Slot {index + 1}: {enemySpeciesId ?? 'Empty'}
             </li>
           ))}
         </ul>
@@ -54,6 +77,12 @@ export function LineupAndStoreScreen({
         <ul>
           {run.bench.map((stack) => (
             <li key={stack.stack_id}>
+              <PokemonSprite
+                speciesId={stack.species_id}
+                isShiny={stack.is_shiny}
+                facing="down"
+                boxSize={48}
+              />{' '}
               {stack.species_id} x{stack.uids.length}
               {stack.pending_evolution ? ' (Ready to evolve after Boss)' : ''}
             </li>
@@ -68,6 +97,12 @@ export function LineupAndStoreScreen({
         <ul>
           {run.shop_offers.map((offer) => (
             <li key={offer.index}>
+              <PokemonSprite
+                speciesId={offer.species_id}
+                isShiny={offer.is_shiny}
+                facing="down"
+                boxSize={48}
+              />{' '}
               {offer.species_id} — {offer.cost} Coin{offer.cost === 1 ? '' : 's'}
             </li>
           ))}
