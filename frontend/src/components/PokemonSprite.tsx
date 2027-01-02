@@ -12,6 +12,7 @@ export interface PokemonSpriteProps {
   facing?: SpriteFacing
   paused?: boolean
   boxSize?: number
+  decorative?: boolean
 }
 
 interface AnimatedSpriteFrameProps {
@@ -19,9 +20,16 @@ interface AnimatedSpriteFrameProps {
   label: string
   paused: boolean
   boxSize?: number
+  decorative: boolean
 }
 
-function AnimatedSpriteFrame({ sheet, label, paused, boxSize }: AnimatedSpriteFrameProps) {
+function AnimatedSpriteFrame({
+  sheet,
+  label,
+  paused,
+  boxSize,
+  decorative,
+}: AnimatedSpriteFrameProps) {
   const [activeFrame, setActiveFrame] = useState(0)
 
   const frameCount = sheet.meta.durations.length
@@ -42,10 +50,13 @@ function AnimatedSpriteFrame({ sheet, label, paused, boxSize }: AnimatedSpriteFr
   const { frameWidth, frameHeight } = sheet.meta
   const offset = getFrameOffset(activeFrame, sheet.row, frameWidth, frameHeight)
 
+  const a11yProps = decorative
+    ? ({ 'aria-hidden': true } as const)
+    : ({ role: 'img', 'aria-label': label } as const)
+
   const spriteFrame = (
     <span
-      role="img"
-      aria-label={label}
+      {...a11yProps}
       style={{
         display: 'inline-block',
         verticalAlign: 'middle',
@@ -87,15 +98,19 @@ export function PokemonSprite({
   facing = 'down',
   paused = false,
   boxSize,
+  decorative = false,
 }: PokemonSpriteProps) {
   const sheet = resolveSpriteSheet(speciesId, animation, isShiny, facing)
   const label = `${speciesId}${isShiny ? ' (shiny)' : ''}`
 
   if (!sheet) {
+    const fallbackA11y = decorative
+      ? ({ 'aria-hidden': true } as const)
+      : ({ role: 'img', 'aria-label': label } as const)
+
     return (
       <span
-        role="img"
-        aria-label={label}
+        {...fallbackA11y}
         style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -118,6 +133,7 @@ export function PokemonSprite({
       label={label}
       paused={paused}
       boxSize={boxSize}
+      decorative={decorative}
     />
   )
 }

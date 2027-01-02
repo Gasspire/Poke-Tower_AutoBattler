@@ -59,6 +59,16 @@ describe('Sprite import & manifest integrity', () => {
         `Missing [${speciesId}] section in CREDITS.txt`,
       )
     }
+    assert.equal(
+      creditsText.includes('SilverDeoxys563 (https://www.reddit.com/user/SilverDeoxys563)'),
+      true,
+      'Expected resolved artist name and contact from credit_names.txt',
+    )
+    assert.equal(
+      /\t<@!\d+>\t/.test(creditsText),
+      false,
+      'Expected no raw unannotated Discord IDs in CREDITS.txt',
+    )
   })
 
   it('resolves <CopyOf> animations such as Beedrill idle -> Walk', () => {

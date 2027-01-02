@@ -72,7 +72,7 @@ export function StartScreen({ onStartNewRun, onContinueRun }: StartScreenProps) 
                 aria-pressed={selectedStarter === starter.id}
                 onClick={() => setSelectedStarter(starter.id)}
               >
-                <PokemonSprite speciesId={starter.id} boxSize={48} />
+                <PokemonSprite speciesId={starter.id} boxSize={48} decorative />
                 <span>
                   {starter.name} ({starter.types})
                 </span>

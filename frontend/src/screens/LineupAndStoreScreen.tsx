@@ -48,6 +48,7 @@ export function LineupAndStoreScreen({
                   isShiny={unit.is_shiny}
                   facing="right"
                   boxSize={48}
+                  decorative
                 />
               )}{' '}
               Slot {index + 1}: {unit ? unit.species_id : 'Empty'}
@@ -62,7 +63,12 @@ export function LineupAndStoreScreen({
           {run.next_enemy.slots.map((enemySpeciesId, index) => (
             <li key={enemySpeciesId ? `${enemySpeciesId}-${index}` : `enemy-empty-${index}`}>
               {enemySpeciesId && (
-                <PokemonSprite speciesId={enemySpeciesId} facing="left" boxSize={48} />
+                <PokemonSprite
+                  speciesId={enemySpeciesId}
+                  facing="left"
+                  boxSize={48}
+                  decorative
+                />
               )}{' '}
               Slot {index + 1}: {enemySpeciesId ?? 'Empty'}
             </li>
@@ -82,6 +88,7 @@ export function LineupAndStoreScreen({
                 isShiny={stack.is_shiny}
                 facing="down"
                 boxSize={48}
+                decorative
               />{' '}
               {stack.species_id} x{stack.uids.length}
               {stack.pending_evolution ? ' (Ready to evolve after Boss)' : ''}
@@ -102,6 +109,7 @@ export function LineupAndStoreScreen({
                 isShiny={offer.is_shiny}
                 facing="down"
                 boxSize={48}
+                decorative
               />{' '}
               {offer.species_id} — {offer.cost} Coin{offer.cost === 1 ? '' : 's'}
             </li>

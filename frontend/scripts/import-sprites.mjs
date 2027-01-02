@@ -162,6 +162,49 @@ function resolveAnim(byName, xmlName) {
   return current
 }
 
+function loadCreditNames(creditNamesPath) {
+  const byId = new Map()
+  if (!fs.existsSync(creditNamesPath)) {
+    throw new Error(`Missing credit_names.txt at ${creditNamesPath}`)
+  }
+  const lines = fs.readFileSync(creditNamesPath, 'utf8').split(/\r?\n/).slice(1)
+  for (const line of lines) {
+    if (!line.trim()) continue
+    const [rawName = '', rawId = '', rawContact = ''] = line.split('\t')
+    const id = rawId.trim()
+    if (!id) continue
+    byId.set(id, {
+      name: rawName.trim(),
+      contact: rawContact.trim(),
+    })
+  }
+  return byId
+}
+
+function formatArtistCredit(rawId, creditNames) {
+  const entry = creditNames.get(rawId)
+  const name = entry?.name || 'Anonymous'
+  const rawContact = entry?.contact || ''
+  const hasDistinctContact = Boolean(rawContact && !rawContact.startsWith('<@'))
+  const idSuffix = name === rawId ? '' : ` [${rawId}]`
+  const contactPart = hasDistinctContact ? ` (${rawContact})` : ''
+  return `${name}${contactPart}${idSuffix}`
+}
+
+function formatCreditsBlock(rawCreditsText, creditNames) {
+  return rawCreditsText
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => {
+      const cols = line.split('\t')
+      if (cols.length >= 2) {
+        cols[1] = formatArtistCredit(cols[1].trim(), creditNames)
+      }
+      return cols.join('\t')
+    })
+    .join('\n')
+}
+
 function main() {
   const sourceDir = process.argv[2]
   if (!sourceDir) {
@@ -173,6 +216,8 @@ function main() {
   const frontendDir = path.resolve(scriptDir, '..')
   const outSpritesDir = path.join(frontendDir, 'public', 'sprites')
   const outManifestPath = path.join(frontendDir, 'src', 'data', 'spriteManifest.ts')
+  const creditNamesPath = path.resolve(sourceDir, '..', 'credit_names.txt')
+  const creditNames = loadCreditNames(creditNamesPath)
 
   fs.mkdirSync(outSpritesDir, { recursive: true })
   fs.mkdirSync(path.dirname(outManifestPath), { recursive: true })
@@ -242,10 +287,14 @@ function main() {
 
     manifestEntries.push([speciesId, speciesAnimMeta])
 
-    const normalCredits = fs
-      .readFileSync(path.join(normalDir, 'credits.txt'), 'utf8')
-      .trim()
-    const shinyCredits = fs.readFileSync(path.join(shinyDir, 'credits.txt'), 'utf8').trim()
+    const normalCredits = formatCreditsBlock(
+      fs.readFileSync(path.join(normalDir, 'credits.txt'), 'utf8'),
+      creditNames,
+    )
+    const shinyCredits = formatCreditsBlock(
+      fs.readFileSync(path.join(shinyDir, 'credits.txt'), 'utf8'),
+      creditNames,
+    )
     creditSections.push(`[${speciesId}] (#${dexId})`)
     creditSections.push(`normal:\n${normalCredits}`)
     creditSections.push(`shiny:\n${shinyCredits}`)
