@@ -30,7 +30,7 @@ Copies that are ready to evolve wait on the bench and evolve automatically when 
 ## Store
 
 - 3 offers, at most one copy per species.
-- Free refresh on every floor.
+- Free refresh on every new floor. Repeating a floor after a defeat or draw gives no free refresh.
 - Reroll: 2 coins **(tune)**.
 - Bench: 4 slots. Identical copies waiting to merge share one slot.
 
@@ -54,9 +54,14 @@ T5 is never sold: it comes only from ★★ merges and from the floor-40 boss.
 | 2–3 | 3 | 1 reroll + 1 T1, or 1 T2 + 1 T1 |
 | 4 | 4 | 1 reroll + 1 T2, or 1 evolved T2 form |
 | 5 | 5 | 1 reroll + a 3-coin Pokémon |
-| Boss floor | +5 | The unlock floor always has budget |
+| Boss floor | +5, only on victory | The unlock floor always has budget |
 
-About 190 coins per run. A defeat gives fewer coins for that floor **(tune)**.
+- A defeat or draw gives the same coins for the floor as a victory. The extra boss coins and the
+  streak bonus are given only on victory.
+- Consecutive victories give extra coins. The bonus starts at the 2nd victory in a row, grows up to
+  the 5th **(tune)**, then stays constant. A defeat or draw resets the streak.
+- Estimate: about 190 coins per run. It excludes the streak bonus and must be recomputed once the
+  bonus amounts are decided.
 
 ## Prices
 
@@ -95,6 +100,7 @@ Selling refunds part of the price **(tune)**.
 
 ## Open questions
 
-- [ ] Sell price and coins lost on defeat
+- [ ] Sell price
+- [ ] Extra coins for each step of the victory streak
 - [ ] Coins per floor and ★★ cost, to confirm in playtest
 - [ ] Interest after the MVP: +1 coin per 5 saved, max +2

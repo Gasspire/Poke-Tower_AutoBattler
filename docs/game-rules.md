@@ -2,7 +2,7 @@
 
 > Source of truth for gameplay. Code, tests and the coding agent follow this file.
 > Numbers marked **(tune)** are placeholders: they live in `data/*.json` and are balanced in sprint S4.
-> Last update: 2026-12-28.
+> Last update: 2027-01-02.
 > Details: [roster](game-design/roster.md) · [bosses](game-design/bosses.md) · [economy](game-design/economy.md) · [type chart](game-design/type-chart.md) · [stats](game-design/stats.md) · [moves](game-design/moves.md)
 
 ## 1. Overview
@@ -69,12 +69,16 @@ No boss ever exceeds the maximum tier of the phase in which it is obtained.
 
 The player sees the enemy team, including which Pokémon sits in which slot, and can rearrange their own lineup before starting.
 
+The battle can start only if the lineup has at least one Pokémon.
+
 ### 3.2 Structure
 
 - Slot *n* fights enemy slot *n* (1 vs 1, 2 vs 2 … 6 vs 6).
+- An enemy team can have empty slots, but always has at least one Pokémon.
 - All six pairs fight **at the same time** on a shared tick clock. There are no alternating turns.
 - Each side has a **shared team HP bar**. Every hit reduces the bar of the side that was hit. Individual Pokémon are never knocked out.
 - The battle ends when one bar reaches 0. That side loses.
+- If both bars reach 0 on the same tick, the player wins.
 - **Empty opposite slot:** the attacker hits the enemy HP bar directly, with effectiveness ×1, against the average Defense (or Sp. Def) of the enemy team. A later option is to target the nearest occupied enemy slot instead.
 
 ### 3.3 Speed and attack cadence
@@ -103,6 +107,7 @@ damage = power × (Atk / Def) × STAB × effectiveness × k
 - `effectiveness` = product of the multipliers against each of the defender's types (§2.2).
 - `k` = global scaling constant **(tune)**.
 - Run modifiers (§5.3) are applied on top.
+- The final damage is rounded to an integer before it is removed from the HP bar. This includes damage from status effects, so HP are always integers.
 
 ### 3.6 Status effects
 
@@ -116,7 +121,7 @@ damage = power × (Atk / Def) × STAB × effectiveness × k
 
 - A battle lasts at most `max_ticks` ticks **(tune, default 600)**.
 - If both bars are still above 0 when time runs out, the side with the **higher remaining HP percentage** wins.
-- The battle is a draw only if both percentages are identical.
+- The battle is a draw only if time runs out and both percentages are identical. A draw counts as a defeat (§4.1).
 
 ## 4. Run
 
@@ -126,7 +131,9 @@ damage = power × (Atk / Def) × STAB × effectiveness × k
 - The player starts with **3 lives** (maximum 3).
 - At the start of a run the player picks a starter: Bulbasaur, Charmander or Squirtle.
 - Starting coins: 2 **(tune)**.
-- **Defeat:** −1 life and fewer coins for that floor **(tune)**. At 0 lives the run is over.
+- **Defeat or draw:** −1 life. At 0 lives the run is over; otherwise the player repeats the same floor against the same enemies, bosses included.
+- **Coins:** a defeat or draw gives the same coins for the floor as a victory. The extra boss coins and the streak bonus are given only on victory.
+- **Victory streak:** consecutive victories give extra coins. The bonus starts at the 2nd victory in a row, grows up to the 5th **(tune)**, then stays constant. A defeat or draw resets the streak.
 
 ### 4.2 Team and bench
 
@@ -135,9 +142,10 @@ damage = power × (Atk / Def) × STAB × effectiveness × k
 
 ### 4.3 Store and economy
 
-- 3 store slots, at most one copy per species, free refresh on every floor.
+- 3 store slots, at most one copy per species, free refresh on every new floor. Repeating a floor after a defeat or draw gives no free refresh.
 - The player can lock the store for free to keep the current offers for the next floor.
 - Reroll costs 2 coins **(tune)**. Units can be sold for a partial refund **(tune)**.
+- The player cannot sell their last Pokémon, counting lineup and bench.
 - Coins per floor, tier odds per phase and prices live in `data/economy.json` and `data/tier_odds.json` **(tune)**.
 - No phase can produce a Pokémon above its maximum tier, from the store or from merges.
 
@@ -169,19 +177,24 @@ damage = power × (Atk / Def) × STAB × effectiveness × k
 
 After beating a boss:
 
-- **The boss always joins the player's bench** (with its tier stats, not its battle stats). If the bench is full, the player releases one Pokémon to make room.
-- The player also picks **1 of 3**:
+- **The boss always joins the player's bench** (with its tier stats, not its battle stats). If the bench is full, the player sells a Pokémon for the normal refund (§4.3) to make room.
+- The game also proposes **3 cards** and the player picks **1**:
   1. **+1 life.** Not selectable when the player already has 3 lives.
-  2. **A status effect** for one type (§5.3).
-  3. **A generic modifier** (§5.3), e.g. +1 bench slot, cheaper store.
+  2. **A status effect** for a random type (§5.3).
+  3. **A random generic modifier** (§5.3), e.g. more bench slots, cheaper rerolls. For the +10% damage card, the player chooses the type when picking it.
+- A card that was chosen never comes back during the run, except +1 life. A card that was shown but not chosen can appear again. The +10% damage card counts as one card: once chosen, it never comes back for any type. Status effects count per type.
+- While the player makes room on the bench or picks a card, the run stays on the floor of the beaten boss (10, 20, 30 or 40) and there is no next enemy. The next enemy is always shown when the player prepares the lineup (§3.1).
 
 ### 5.3 Permanent modifiers (initial list)
 
-- +1 coin per floor
-- Reroll costs 1 coin
-- +1 bench slot
-- +10% damage for one chosen type
-- The first defeat of the run costs no coins
+The list is provisional: cards may be added or changed.
+
+- Extra coins per floor, amount to be decided **(tune)**
+- Reroll costs 1 coin less
+- More bench slots, number to be decided **(tune)**
+- +10% damage for one type, chosen by the player
+- +1 free reroll per floor
+- +1 store offer
 - Status effect for one type (chances and durations **(tune)**):
 
 | Type | Effect |
@@ -196,7 +209,9 @@ After beating a boss:
 ## 6. Open questions
 
 - [ ] After the MVP: switch empty-slot attacks to the nearest occupied enemy slot? (§3.2)
-- [ ] Final list of permanent modifiers (§5.3)
+- [ ] How damage is rounded, and whether a hit with effectiveness above 0 always removes at least 1 HP (§3.5)
+- [ ] Final list of permanent modifiers, with the amounts of extra coins and bench slots (§5.3)
 - [ ] Mew probability on floor 50
-- [ ] Sell price and coins lost on defeat
+- [ ] Sell price
+- [ ] Extra coins for each step of the victory streak (§4.1)
 - [ ] Coins per floor and ★★ cost, to confirm in playtest; interest (+1 per 5 coins saved, max +2) after the MVP
