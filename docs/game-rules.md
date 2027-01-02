@@ -2,7 +2,7 @@
 
 > Source of truth for gameplay. Code, tests and the coding agent follow this file.
 > Numbers marked **(tune)** are placeholders: they live in `data/*.json` and are balanced in sprint S4.
-> Last update: 2026-12-30.
+> Last update: 2027-01-02.
 > Details: [roster](game-design/roster.md) · [bosses](game-design/bosses.md) · [economy](game-design/economy.md) · [type chart](game-design/type-chart.md) · [stats](game-design/stats.md) · [moves](game-design/moves.md)
 
 ## 1. Overview
@@ -183,6 +183,7 @@ After beating a boss:
   2. **A status effect** for a random type (§5.3).
   3. **A random generic modifier** (§5.3), e.g. more bench slots, cheaper rerolls. For the +10% damage card, the player chooses the type when picking it.
 - A card that was chosen never comes back during the run, except +1 life. A card that was shown but not chosen can appear again. The +10% damage card counts as one card: once chosen, it never comes back for any type. Status effects count per type.
+- While the player makes room on the bench or picks a card, the run stays on the floor of the beaten boss (10, 20, 30 or 40) and there is no next enemy. The next enemy is always shown when the player prepares the lineup (§3.1).
 
 ### 5.3 Permanent modifiers (initial list)
 

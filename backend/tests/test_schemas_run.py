@@ -720,14 +720,10 @@ def test_run_state_accepts_no_next_enemy_when_the_run_is_over(
     assert run.next_enemy is None
 
 
-@pytest.mark.parametrize("screen", ["LINEUP", "BOSS_BENCH_OVERFLOW", "BOSS_REWARD"])
-def test_run_state_rejects_no_next_enemy_during_the_run(screen: str) -> None:
-    # Arrange
-    payload = floor_1_payload(screen=screen, next_enemy=None)
-
+def test_run_state_rejects_no_next_enemy_on_lineup() -> None:
     # Act / Assert
-    with pytest.raises(ValidationError, match=f"next_enemy is required on {screen}"):
-        RunState.model_validate(payload)
+    with pytest.raises(ValidationError, match="next_enemy is required on LINEUP"):
+        RunState.model_validate(floor_1_payload(next_enemy=None))
 
 
 @pytest.mark.parametrize(
@@ -769,12 +765,45 @@ def reward_payloads() -> list[dict[str, Any]]:
     ]
 
 
+def boss_screen_payload(**changes: Any) -> dict[str, Any]:
+    """Build the payload of a run that has just beaten the first boss, with the given changes."""
+    return (
+        floor_1_payload(
+            screen="BOSS_REWARD",
+            floor=10,
+            next_enemy=None,
+            bench=bench_of(4),
+            pending_boss_rewards=reward_payloads(),
+        )
+        | changes
+    )
+
+
+@pytest.mark.parametrize("screen", ["BOSS_REWARD", "BOSS_BENCH_OVERFLOW"])
+def test_run_state_accepts_no_next_enemy_on_boss_screens(screen: str) -> None:
+    # Act
+    run = RunState.model_validate(boss_screen_payload(screen=screen))
+
+    # Assert
+    assert run.next_enemy is None
+
+
+@pytest.mark.parametrize("screen", ["BOSS_REWARD", "BOSS_BENCH_OVERFLOW"])
+@pytest.mark.parametrize("enemy_type", ["TRAINER", "BOSS"])
+def test_run_state_rejects_a_next_enemy_on_boss_screens(screen: str, enemy_type: str) -> None:
+    # Arrange
+    next_enemy = trainer_payload(*["onix"] * 6) | {"type": enemy_type}
+    payload = boss_screen_payload(screen=screen, next_enemy=next_enemy)
+
+    # Act / Assert
+    with pytest.raises(ValidationError, match=f"next_enemy must be null on {screen}"):
+        RunState.model_validate(payload)
+
+
 @pytest.mark.parametrize("screen", ["BOSS_REWARD", "BOSS_BENCH_OVERFLOW"])
 def test_run_state_accepts_a_full_reward_set_after_a_boss(screen: str) -> None:
     # Arrange
-    payload = floor_1_payload(
-        screen=screen, bench=bench_of(4), pending_boss_rewards=reward_payloads()
-    )
+    payload = boss_screen_payload(screen=screen)
 
     # Act
     run = RunState.model_validate(payload)
@@ -785,7 +814,7 @@ def test_run_state_accepts_a_full_reward_set_after_a_boss(screen: str) -> None:
 
 def test_run_state_accepts_no_rewards_on_bench_overflow() -> None:
     # Arrange
-    payload = floor_1_payload(
+    payload = boss_screen_payload(
         screen="BOSS_BENCH_OVERFLOW", bench=bench_of(4), pending_boss_rewards=[]
     )
 
@@ -798,7 +827,7 @@ def test_run_state_accepts_no_rewards_on_bench_overflow() -> None:
 
 def test_run_state_rejects_no_rewards_on_boss_reward() -> None:
     # Arrange
-    payload = floor_1_payload(screen="BOSS_REWARD", pending_boss_rewards=[])
+    payload = boss_screen_payload(screen="BOSS_REWARD", pending_boss_rewards=[])
 
     # Act / Assert
     with pytest.raises(ValidationError, match="rewards are required on BOSS_REWARD"):
@@ -847,7 +876,7 @@ def test_run_state_rejects_an_incomplete_reward_set(
     screen: str, rewards: list[dict[str, Any]], message: str
 ) -> None:
     # Arrange
-    payload = floor_1_payload(screen=screen, bench=bench_of(4), pending_boss_rewards=rewards)
+    payload = boss_screen_payload(screen=screen, pending_boss_rewards=rewards)
 
     # Act / Assert
     with pytest.raises(ValidationError, match=message):
@@ -864,7 +893,7 @@ def rewards_with(index: int, **changes: Any) -> list[dict[str, Any]]:
 @pytest.mark.parametrize(("lives", "available"), [(3, False), (2, True), (1, True)])
 def test_life_reward_is_available_only_below_three_lives(lives: int, available: bool) -> None:
     # Arrange
-    valid = floor_1_payload(
+    valid = boss_screen_payload(
         screen="BOSS_REWARD",
         lives=lives,
         pending_boss_rewards=rewards_with(0, available=available),
@@ -883,7 +912,7 @@ def test_life_reward_is_available_only_below_three_lives(lives: int, available: 
 @pytest.mark.parametrize(("index", "kind"), [(1, "STATUS"), (2, "MODIFIER")])
 def test_other_rewards_are_always_available(index: int, kind: str) -> None:
     # Arrange
-    payload = floor_1_payload(
+    payload = boss_screen_payload(
         screen="BOSS_REWARD", pending_boss_rewards=rewards_with(index, available=False)
     )
 
@@ -923,7 +952,7 @@ def test_run_state_accepts_modifiers_that_differ_by_id_or_type() -> None:
 @pytest.mark.parametrize("owned", [FIRE_STATUS_PAYLOAD, EXTRA_COIN_PAYLOAD])
 def test_run_state_rejects_a_reward_the_player_already_has(owned: dict[str, Any]) -> None:
     # Arrange
-    payload = floor_1_payload(
+    payload = boss_screen_payload(
         screen="BOSS_REWARD", modifiers=[owned], pending_boss_rewards=reward_payloads()
     )
 
@@ -934,7 +963,7 @@ def test_run_state_rejects_a_reward_the_player_already_has(owned: dict[str, Any]
 
 def test_run_state_accepts_a_status_reward_for_another_type() -> None:
     # Arrange
-    payload = floor_1_payload(
+    payload = boss_screen_payload(
         screen="BOSS_REWARD",
         modifiers=[FIRE_STATUS_PAYLOAD],
         pending_boss_rewards=rewards_with(1, modifier=ICE_STATUS_PAYLOAD),
@@ -967,7 +996,7 @@ def test_run_state_rejects_an_owned_damage_modifier_without_a_type() -> None:
 
 def test_run_state_accepts_the_damage_card_when_not_owned() -> None:
     # Arrange
-    payload = floor_1_payload(
+    payload = boss_screen_payload(
         screen="BOSS_REWARD",
         modifiers=[FIRE_STATUS_PAYLOAD],
         pending_boss_rewards=[
@@ -986,7 +1015,7 @@ def test_run_state_accepts_the_damage_card_when_not_owned() -> None:
 
 def test_run_state_rejects_the_damage_card_once_owned() -> None:
     # Arrange
-    payload = floor_1_payload(
+    payload = boss_screen_payload(
         screen="BOSS_REWARD",
         modifiers=[FIRE_DAMAGE_PAYLOAD],
         pending_boss_rewards=rewards_with(2, modifier=DAMAGE_CARD_PAYLOAD),
@@ -1021,6 +1050,28 @@ def test_run_state_rejects_a_trainer_on_a_boss_floor(floor: int) -> None:
     # Act / Assert
     with pytest.raises(ValidationError, match=f"floor {floor} needs a BOSS enemy"):
         RunState.model_validate(floor_1_payload(floor=floor))
+
+
+@pytest.mark.parametrize("screen", ["BOSS_REWARD", "BOSS_BENCH_OVERFLOW"])
+@pytest.mark.parametrize("floor", [10, 20, 30, 40])
+def test_run_state_accepts_boss_screens_on_the_floor_of_the_beaten_boss(
+    screen: str, floor: int
+) -> None:
+    # Act
+    run = RunState.model_validate(boss_screen_payload(screen=screen, floor=floor))
+
+    # Assert
+    assert run.floor == floor
+
+
+@pytest.mark.parametrize("screen", ["BOSS_REWARD", "BOSS_BENCH_OVERFLOW"])
+@pytest.mark.parametrize("floor", [1, 9, 11, 41, 50])
+def test_run_state_rejects_boss_screens_on_other_floors(screen: str, floor: int) -> None:
+    # Act / Assert
+    with pytest.raises(
+        ValidationError, match=f"{screen} is only possible on floors 10, 20, 30 and 40"
+    ):
+        RunState.model_validate(boss_screen_payload(screen=screen, floor=floor))
 
 
 @pytest.mark.parametrize("floor", [1, 40, 49])
@@ -1067,7 +1118,7 @@ def test_run_state_accepts_a_shiny_stack_next_to_the_same_species(first_is_shiny
 @pytest.mark.parametrize(("size", "capacity"), [(0, 4), (3, 4), (4, 5)])
 def test_run_state_rejects_a_bench_overflow_with_a_free_slot(size: int, capacity: int) -> None:
     # Arrange
-    payload = floor_1_payload(
+    payload = boss_screen_payload(
         screen="BOSS_BENCH_OVERFLOW", bench=bench_of(size), bench_capacity=capacity
     )
 

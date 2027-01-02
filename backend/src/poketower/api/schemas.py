@@ -53,6 +53,10 @@ class RunScreen(StrEnum):
     GAME_OVER = "GAME_OVER"
 
 
+# The screens shown after a boss, while the run is still on its floor.
+_BOSS_SCREENS = (RunScreen.BOSS_BENCH_OVERFLOW, RunScreen.BOSS_REWARD)
+
+
 def _check_lives_match_screen(lives: int, screen: RunScreen) -> None:
     if (lives == 0) != (screen is RunScreen.GAME_OVER):
         raise ValueError("lives must be 0 on GAME_OVER and only there")
@@ -281,9 +285,10 @@ class RunState(_Contract):
     @model_validator(mode="after")
     def _check_screen(self) -> Self:
         _check_lives_match_screen(self.lives, self.screen)
-        is_run_over = self.screen in (RunScreen.VICTORY, RunScreen.GAME_OVER)
-        if self.next_enemy is None and not is_run_over:
+        if self.next_enemy is None and self.screen is RunScreen.LINEUP:
             raise ValueError(f"next_enemy is required on {self.screen}")
+        if self.next_enemy is not None and self.screen in _BOSS_SCREENS:
+            raise ValueError(f"next_enemy must be null on {self.screen}")
         has_free_slot = len(self.bench) < self.bench_capacity
         if self.screen is RunScreen.BOSS_BENCH_OVERFLOW and has_free_slot:
             raise ValueError("BOSS_BENCH_OVERFLOW needs a full bench")
@@ -293,9 +298,12 @@ class RunState(_Contract):
     def _check_floor(self) -> Self:
         if self.screen is RunScreen.VICTORY and self.floor != _LAST_FLOOR:
             raise ValueError(f"VICTORY is only possible on floor {_LAST_FLOOR}")
-        # Only on LINEUP: which floor the boss screens show is still to be decided.
+        is_boss_floor = self.floor % _FLOORS_PER_BOSS == 0
+        # Beating the last boss ends the run, so that floor never shows a boss screen.
+        has_boss_screen = is_boss_floor and self.floor != _LAST_FLOOR
+        if self.screen in _BOSS_SCREENS and not has_boss_screen:
+            raise ValueError(f"{self.screen} is only possible on floors 10, 20, 30 and 40")
         if self.screen is RunScreen.LINEUP and self.next_enemy:
-            is_boss_floor = self.floor % _FLOORS_PER_BOSS == 0
             expected = EnemyType.BOSS if is_boss_floor else EnemyType.TRAINER
             if self.next_enemy.type is not expected:
                 raise ValueError(f"floor {self.floor} needs a {expected} enemy")
@@ -308,7 +316,7 @@ class RunState(_Contract):
             if self.screen is RunScreen.BOSS_REWARD:
                 raise ValueError("rewards are required on BOSS_REWARD")
             return self
-        if self.screen not in (RunScreen.BOSS_REWARD, RunScreen.BOSS_BENCH_OVERFLOW):
+        if self.screen not in _BOSS_SCREENS:
             raise ValueError(f"rewards are not allowed on {self.screen}")
         if sorted(reward.index for reward in rewards) != [0, 1, 2]:
             raise ValueError("rewards must have indexes 0, 1 and 2")
