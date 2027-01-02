@@ -85,7 +85,7 @@ class _Request(_Contract):
 class Modifier(_Contract):
     """A permanent modifier, with a Pokémon type only when its id needs one.
 
-    TYPE_DAMAGE has no type while it is a card: the player chooses it when picking the card.
+    TYPE_DAMAGE_BOOST has no type while it is a card: the player chooses it when picking the card.
     """
 
     id: ModifierId
@@ -94,9 +94,9 @@ class Modifier(_Contract):
     @model_validator(mode="after")
     def _check_type_matches_id(self) -> Self:
         match self.id:
-            case ModifierId.TYPE_DAMAGE:
+            case ModifierId.TYPE_DAMAGE_BOOST:
                 pass
-            case ModifierId.TYPE_STATUS:
+            case ModifierId.TYPE_STATUS_EFFECT:
                 if self.pokemon_type is None:
                     raise ValueError(f"{self.id} needs a Pokémon type")
                 if self.pokemon_type not in STATUS_TYPES:
@@ -108,8 +108,8 @@ class Modifier(_Contract):
 
 
 def _without_chosen_type(modifier: Modifier) -> Modifier:
-    """Return the modifier as it appears on a card, where TYPE_DAMAGE has no type yet."""
-    if modifier.id is ModifierId.TYPE_DAMAGE:
+    """Return the modifier as it appears on a card, where TYPE_DAMAGE_BOOST has no type yet."""
+    if modifier.id is ModifierId.TYPE_DAMAGE_BOOST:
         return Modifier(id=modifier.id, pokemon_type=None)
     return modifier
 
@@ -130,13 +130,13 @@ class BossReward(_Contract):
                 if modifier_id is not None:
                     raise ValueError("a LIFE reward has no modifier")
             case RewardKind.STATUS:
-                if modifier_id is not ModifierId.TYPE_STATUS:
-                    raise ValueError("a STATUS reward needs a TYPE_STATUS modifier")
+                if modifier_id is not ModifierId.TYPE_STATUS_EFFECT:
+                    raise ValueError("a STATUS reward needs a TYPE_STATUS_EFFECT modifier")
             case RewardKind.MODIFIER:
-                if modifier_id in (None, ModifierId.TYPE_STATUS):
+                if modifier_id in (None, ModifierId.TYPE_STATUS_EFFECT):
                     raise ValueError("a MODIFIER reward needs a generic modifier")
                 if self.modifier and self.modifier.pokemon_type is not None:
-                    raise ValueError("the player chooses the type of a TYPE_DAMAGE card")
+                    raise ValueError("the player chooses the type of a TYPE_DAMAGE_BOOST card")
         return self
 
 
@@ -344,8 +344,8 @@ class RunState(_Contract):
     @model_validator(mode="after")
     def _check_owned_damage_has_a_type(self) -> Self:
         for modifier in self.modifiers:
-            if modifier.id is ModifierId.TYPE_DAMAGE and modifier.pokemon_type is None:
-                raise ValueError("an owned TYPE_DAMAGE modifier needs a type")
+            if modifier.id is ModifierId.TYPE_DAMAGE_BOOST and modifier.pokemon_type is None:
+                raise ValueError("an owned TYPE_DAMAGE_BOOST modifier needs a type")
         return self
 
 
@@ -377,7 +377,7 @@ class LineupRequest(_Request):
 
 
 class BossRewardRequest(_Request):
-    """Pick one of the cards. The type is only for the TYPE_DAMAGE card."""
+    """Pick one of the cards. The type is only for the TYPE_DAMAGE_BOOST card."""
 
     reward_index: Annotated[int, Field(ge=0, le=2)]
     pokemon_type: PokemonType | None = None

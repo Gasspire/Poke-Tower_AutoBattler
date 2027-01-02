@@ -28,46 +28,48 @@ UNTYPED_MODIFIERS = [
     ModifierId.EXTRA_SHOP_OFFER,
 ]
 
-FIRE_STATUS = Modifier(id=ModifierId.TYPE_STATUS, pokemon_type=PokemonType.FIRE)
-FIRE_DAMAGE = Modifier(id=ModifierId.TYPE_DAMAGE, pokemon_type=PokemonType.FIRE)
-DAMAGE_CARD = Modifier(id=ModifierId.TYPE_DAMAGE, pokemon_type=None)
+FIRE_STATUS = Modifier(id=ModifierId.TYPE_STATUS_EFFECT, pokemon_type=PokemonType.FIRE)
+FIRE_DAMAGE = Modifier(id=ModifierId.TYPE_DAMAGE_BOOST, pokemon_type=PokemonType.FIRE)
+DAMAGE_CARD = Modifier(id=ModifierId.TYPE_DAMAGE_BOOST, pokemon_type=None)
 EXTRA_COIN = Modifier(id=ModifierId.EXTRA_COIN, pokemon_type=None)
 
 
 @pytest.mark.parametrize("pokemon_type", list(PokemonType))
-def test_type_damage_accepts_every_type(pokemon_type: PokemonType) -> None:
+def test_type_damage_boost_accepts_every_type(pokemon_type: PokemonType) -> None:
     # Act
-    modifier = Modifier(id=ModifierId.TYPE_DAMAGE, pokemon_type=pokemon_type)
+    modifier = Modifier(id=ModifierId.TYPE_DAMAGE_BOOST, pokemon_type=pokemon_type)
 
     # Assert
     assert modifier.pokemon_type is pokemon_type
 
 
 @pytest.mark.parametrize("pokemon_type", sorted(STATUS_TYPES))
-def test_type_status_accepts_types_with_a_status_effect(pokemon_type: PokemonType) -> None:
+def test_type_status_effect_accepts_types_with_a_status_effect(pokemon_type: PokemonType) -> None:
     # Act
-    modifier = Modifier(id=ModifierId.TYPE_STATUS, pokemon_type=pokemon_type)
+    modifier = Modifier(id=ModifierId.TYPE_STATUS_EFFECT, pokemon_type=pokemon_type)
 
     # Assert
     assert modifier.pokemon_type is pokemon_type
 
 
 @pytest.mark.parametrize("pokemon_type", sorted(set(PokemonType) - STATUS_TYPES))
-def test_type_status_rejects_types_without_a_status_effect(pokemon_type: PokemonType) -> None:
+def test_type_status_effect_rejects_types_without_a_status_effect(
+    pokemon_type: PokemonType,
+) -> None:
     # Act / Assert
     with pytest.raises(ValidationError, match="has no status effect"):
-        Modifier(id=ModifierId.TYPE_STATUS, pokemon_type=pokemon_type)
+        Modifier(id=ModifierId.TYPE_STATUS_EFFECT, pokemon_type=pokemon_type)
 
 
-def test_type_status_rejects_a_missing_type() -> None:
+def test_type_status_effect_rejects_a_missing_type() -> None:
     # Act / Assert
     with pytest.raises(ValidationError, match="needs a Pokémon type"):
-        Modifier(id=ModifierId.TYPE_STATUS, pokemon_type=None)
+        Modifier(id=ModifierId.TYPE_STATUS_EFFECT, pokemon_type=None)
 
 
-def test_type_damage_accepts_a_type_not_chosen_yet() -> None:
+def test_type_damage_boost_accepts_a_type_not_chosen_yet() -> None:
     # Act
-    modifier = Modifier(id=ModifierId.TYPE_DAMAGE, pokemon_type=None)
+    modifier = Modifier(id=ModifierId.TYPE_DAMAGE_BOOST, pokemon_type=None)
 
     # Assert
     assert modifier.pokemon_type is None
@@ -130,12 +132,16 @@ def test_boss_reward_accepts_a_modifier_of_its_kind(
     [
         (RewardKind.LIFE, FIRE_STATUS, "LIFE reward has no modifier"),
         (RewardKind.LIFE, EXTRA_COIN, "LIFE reward has no modifier"),
-        (RewardKind.STATUS, None, "STATUS reward needs a TYPE_STATUS modifier"),
-        (RewardKind.STATUS, FIRE_DAMAGE, "STATUS reward needs a TYPE_STATUS modifier"),
-        (RewardKind.STATUS, EXTRA_COIN, "STATUS reward needs a TYPE_STATUS modifier"),
+        (RewardKind.STATUS, None, "STATUS reward needs a TYPE_STATUS_EFFECT modifier"),
+        (RewardKind.STATUS, FIRE_DAMAGE, "STATUS reward needs a TYPE_STATUS_EFFECT modifier"),
+        (RewardKind.STATUS, EXTRA_COIN, "STATUS reward needs a TYPE_STATUS_EFFECT modifier"),
         (RewardKind.MODIFIER, None, "MODIFIER reward needs a generic modifier"),
         (RewardKind.MODIFIER, FIRE_STATUS, "MODIFIER reward needs a generic modifier"),
-        (RewardKind.MODIFIER, FIRE_DAMAGE, "the player chooses the type of a TYPE_DAMAGE card"),
+        (
+            RewardKind.MODIFIER,
+            FIRE_DAMAGE,
+            "the player chooses the type of a TYPE_DAMAGE_BOOST card",
+        ),
     ],
 )
 def test_boss_reward_rejects_a_modifier_of_another_kind(
@@ -430,7 +436,7 @@ def floor_12_payload(**changes: Any) -> dict[str, Any]:
                 lineup_unit_payload("u_03", "vulpix"),
             ],
             bench=[bench_stack_payload(uids=["u_04", "u_05"])],
-            modifiers=[{"id": "TYPE_STATUS", "pokemon_type": "Fire"}],
+            modifiers=[{"id": "TYPE_STATUS_EFFECT", "pokemon_type": "Fire"}],
             next_enemy=trainer_payload("zubat", "geodude", "machop"),
             defeated_bosses=["onix"],
             stats=run_stats_payload(battles_won=11, battles_lost=1, rerolls_used=4, merges_done=2),
@@ -754,7 +760,7 @@ def reward_payloads() -> list[dict[str, Any]]:
             "index": 1,
             "kind": "STATUS",
             "available": True,
-            "modifier": {"id": "TYPE_STATUS", "pokemon_type": "Fire"},
+            "modifier": {"id": "TYPE_STATUS_EFFECT", "pokemon_type": "Fire"},
         },
         {
             "index": 2,
@@ -858,7 +864,8 @@ def test_run_state_rejects_rewards_on_other_screens(
 REPEATED_INDEX = [*reward_payloads()[:2], reward_payloads()[2] | {"index": 1}]
 REPEATED_KIND = [
     *reward_payloads()[:2],
-    reward_payloads()[1] | {"index": 2, "modifier": {"id": "TYPE_STATUS", "pokemon_type": "Ice"}},
+    reward_payloads()[1]
+    | {"index": 2, "modifier": {"id": "TYPE_STATUS_EFFECT", "pokemon_type": "Ice"}},
 ]
 
 
@@ -921,10 +928,10 @@ def test_other_rewards_are_always_available(index: int, kind: str) -> None:
         RunState.model_validate(payload)
 
 
-FIRE_STATUS_PAYLOAD = {"id": "TYPE_STATUS", "pokemon_type": "Fire"}
-ICE_STATUS_PAYLOAD = {"id": "TYPE_STATUS", "pokemon_type": "Ice"}
-FIRE_DAMAGE_PAYLOAD = {"id": "TYPE_DAMAGE", "pokemon_type": "Fire"}
-DAMAGE_CARD_PAYLOAD = {"id": "TYPE_DAMAGE", "pokemon_type": None}
+FIRE_STATUS_PAYLOAD = {"id": "TYPE_STATUS_EFFECT", "pokemon_type": "Fire"}
+ICE_STATUS_PAYLOAD = {"id": "TYPE_STATUS_EFFECT", "pokemon_type": "Ice"}
+FIRE_DAMAGE_PAYLOAD = {"id": "TYPE_DAMAGE_BOOST", "pokemon_type": "Fire"}
+DAMAGE_CARD_PAYLOAD = {"id": "TYPE_DAMAGE_BOOST", "pokemon_type": None}
 EXTRA_COIN_PAYLOAD = {"id": "EXTRA_COIN", "pokemon_type": None}
 
 
@@ -974,7 +981,7 @@ def test_run_state_accepts_a_status_reward_for_another_type() -> None:
 
     # Assert
     assert run.pending_boss_rewards[1].modifier == Modifier(
-        id=ModifierId.TYPE_STATUS, pokemon_type=PokemonType.ICE
+        id=ModifierId.TYPE_STATUS_EFFECT, pokemon_type=PokemonType.ICE
     )
 
 
@@ -990,7 +997,7 @@ def test_run_state_rejects_two_damage_modifiers_of_different_types() -> None:
 
 def test_run_state_rejects_an_owned_damage_modifier_without_a_type() -> None:
     # Act / Assert
-    with pytest.raises(ValidationError, match="an owned TYPE_DAMAGE modifier needs a type"):
+    with pytest.raises(ValidationError, match="an owned TYPE_DAMAGE_BOOST modifier needs a type"):
         RunState.model_validate(floor_1_payload(modifiers=[DAMAGE_CARD_PAYLOAD]))
 
 
